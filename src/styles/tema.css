@@ -37,6 +37,26 @@
 
   --ps-fonte-titulo: "Archivo", system-ui, sans-serif;
   --ps-fonte-texto: "Inter", system-ui, sans-serif;
+
+  /* status dos agendamentos (etiquetas, filtros e o menu da tabela) */
+  --st-agendado-fundo: #fef3c7;     --st-agendado-texto: #b45309;     --st-agendado-borda: #fcd34d;
+  --st-confirmado-fundo: #dbeafe;   --st-confirmado-texto: #1d4ed8;   --st-confirmado-borda: #93c5fd;
+  --st-andamento-fundo: #ede9fe;    --st-andamento-texto: #6d28d9;    --st-andamento-borda: #c4b5fd;
+  --st-concluido-fundo: #dcfce7;    --st-concluido-texto: #15803d;    --st-concluido-borda: #86efac;
+  --st-cancelado-fundo: #fee2e2;    --st-cancelado-texto: #b91c1c;    --st-cancelado-borda: #fca5a5;
+
+  /* aviso de estoque baixo */
+  --aviso-fundo: #fef3c7;
+  --aviso-borda: #fcd34d;
+  --aviso-texto: #78350f;
+  --aviso-chip: #fde68a;
+
+  /* alerta de estoque baixo da tela Estoque (modo claro: laranja, como antes) */
+  --alerta-fundo: #fff7ed;
+  --alerta-borda: #fdba74;
+  --alerta-icone: #f97316;
+  --alerta-titulo: #c2410c;
+  --alerta-itens: #dc2626;
 }
 
 /* ===================== CORES — MODO NOTURNO ===================== */
@@ -64,6 +84,26 @@
   --ps-sombra-botao: 0 8px 18px rgba(53, 102, 232, 0.35);
   --ps-fundo-modal: rgba(3, 6, 15, 0.7);
   --ps-anel-foco: rgba(91, 140, 255, 0.35);
+
+  /* status no modo noturno: fundo escuro translúcido + texto claro da mesma cor */
+  --st-agendado-fundo: rgba(245, 158, 11, 0.16);   --st-agendado-texto: #fcd34d;   --st-agendado-borda: rgba(245, 158, 11, 0.45);
+  --st-confirmado-fundo: rgba(59, 130, 246, 0.18); --st-confirmado-texto: #93c5fd; --st-confirmado-borda: rgba(59, 130, 246, 0.5);
+  --st-andamento-fundo: rgba(139, 92, 246, 0.2);   --st-andamento-texto: #c4b5fd;  --st-andamento-borda: rgba(139, 92, 246, 0.5);
+  --st-concluido-fundo: rgba(34, 197, 94, 0.16);   --st-concluido-texto: #86efac;  --st-concluido-borda: rgba(34, 197, 94, 0.45);
+  --st-cancelado-fundo: rgba(239, 68, 68, 0.16);   --st-cancelado-texto: #fca5a5;  --st-cancelado-borda: rgba(239, 68, 68, 0.45);
+
+  /* aviso de estoque baixo no modo noturno */
+  --aviso-fundo: rgba(245, 158, 11, 0.12);
+  --aviso-borda: rgba(245, 158, 11, 0.4);
+  --aviso-texto: #fcd34d;
+  --aviso-chip: rgba(245, 158, 11, 0.22);
+
+  /* alerta da tela Estoque no modo noturno: mesmo amarelo do aviso do Dashboard */
+  --alerta-fundo: var(--aviso-fundo);
+  --alerta-borda: var(--aviso-borda);
+  --alerta-icone: #fcd34d;
+  --alerta-titulo: #fcd34d;
+  --alerta-itens: #fde68a;
 
   /* usadas pelo Layout e pelo Modal das telas antigas (só no modo noturno) */
   --ps-layout-fundo: #0b1020;
@@ -96,11 +136,12 @@
   --bs-table-border-color: #263051;
   --bs-table-hover-bg: #1a2138;
 }
+/* linha de produto com estoque baixo: mesmo amarelo do aviso do Dashboard */
 [data-bs-theme="dark"] .table-warning {
-  --bs-table-bg: rgba(245, 166, 35, 0.14);
-  --bs-table-color: #e7eaf3;
-  --bs-table-hover-bg: rgba(245, 166, 35, 0.2);
-  --bs-table-hover-color: #e7eaf3;
+  --bs-table-bg: rgba(245, 158, 11, 0.12);
+  --bs-table-color: #fcd34d;
+  --bs-table-hover-bg: rgba(245, 158, 11, 0.18);
+  --bs-table-hover-color: #fcd34d;
 }
 [data-bs-theme="dark"] input,
 [data-bs-theme="dark"] select,
@@ -182,6 +223,25 @@
   font-weight: 600;
   margin-bottom: 0.35rem;
 }
+/* listas de escolha (select e SeletorBusca) com o mesmo visual dos campos */
+.ps-tema .form-select {
+  min-height: 44px;
+  font-size: 15px;
+  border: 1.5px solid var(--ps-borda);
+  border-radius: 12px;
+  background-color: var(--ps-superficie-2);
+  color: var(--ps-texto);
+  padding-left: 14px;
+}
+.ps-tema .form-select:focus {
+  border-color: var(--ps-primaria);
+  box-shadow: 0 0 0 3px var(--bs-focus-ring-color);
+  background-color: var(--ps-superficie);
+}
+.ps-tema .form-check-input:checked {
+  background-color: var(--ps-preenchimento);
+  border-color: var(--ps-preenchimento);
+}
 .ps-tema .card {
   --bs-card-bg: var(--ps-superficie);
   --bs-card-border-color: var(--ps-borda);
@@ -197,3 +257,28 @@
 [data-bs-theme="dark"] .pet-erro    { background: #2e1517; color: #ffaaa5; }
 [data-bs-theme="dark"] .pet-aviso   { background: #2c2210; color: #ffd27a; }
 [data-bs-theme="dark"] .pet-info    { background: #122039; color: #a9c8ff; }
+
+/* ===================== BARRA DE ROLAGEM FINA =====================
+   Mesma rolagem discreta da lista de pets (Clientes & Pets).
+   Usada nas tabelas de Estoque, Agendamentos e Fornecedores. */
+.rolagem-fina {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ps-borda) transparent;
+}
+.rolagem-fina::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.rolagem-fina::-webkit-scrollbar-track {
+  background: transparent;
+}
+.rolagem-fina::-webkit-scrollbar-thumb {
+  background: var(--ps-borda);
+  border-radius: 999px;
+}
+.rolagem-fina::-webkit-scrollbar-thumb:hover {
+  background: var(--ps-texto-suave);
+}
+.rolagem-fina::-webkit-scrollbar-corner {
+  background: transparent;
+}

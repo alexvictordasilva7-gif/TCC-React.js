@@ -15,9 +15,11 @@ import ModalRodape from "../../components/Modal/ModalRodape.jsx";
 import Form from "../../components/Forms/Forms.jsx";
 import Modal from "../../components/Modal/Modal.jsx";
 import Input from "../../components/Input/Input.jsx";
+import SeletorBusca from "../../components/SeletorBusca/SeletorBusca.jsx";
 import Tabela from "../../components/TabelaTeste/TabelaT.jsx";
 import ButtonX from "../../components/Button/ButtonX.jsx";
 import { X } from "lucide-react";
+import Paginacao, { usePaginacao } from "../../components/Paginacao/Paginacao.jsx";
 
 const moeda = (v) =>
   Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -153,6 +155,9 @@ function Estoque() {
     .sort((a, b) => b.custoTotal - a.custoTotal);
 
   const custoConsumido = linhasConsumo.reduce((soma, l) => soma + l.custoTotal, 0);
+
+  // consumo interno em páginas de 5
+  const paginacaoConsumo = usePaginacao(linhasConsumo, 5);
 
   function abrirUso(produto) {
     setProdutoUso(produto);
@@ -623,10 +628,6 @@ function Estoque() {
         <div className="topo">
           <div>
             <h2>Consumo interno</h2>
-            <p>
-              Produtos usados pelo próprio pet shop (banho, tosa, limpeza...).
-              O custo é a quantidade usada × preço de custo.
-            </p>
           </div>
           <div className="total">
             <span>Custo total</span>
@@ -654,7 +655,7 @@ function Estoque() {
                 </tr>
               </thead>
               <tbody>
-                {linhasConsumo.map((l) => (
+                {paginacaoConsumo.itens.map((l) => (
                   <tr key={l.id}>
                     <td className="fw-semibold">{l.nome}</td>
                     <td>
@@ -673,6 +674,7 @@ function Estoque() {
             </table>
           </div>
         )}
+        <Paginacao {...paginacaoConsumo} rotulo="produtos de uso interno" />
       </S.Consumo>
 
       {/* modal: registrar uso interno */}
@@ -757,48 +759,38 @@ function Estoque() {
               </div>
 
               <div className="col-md-6">
-                <label className="form-label" htmlFor="produto-categoria">
-                  Categoria *
-                </label>
-                <S.SelectTema
-                  id="produto-categoria"
-                  value={categoria}
-                  $erro={Boolean(erros.categoria)}
-                  onChange={(e) => {
-                    setCategoria(e.target.value);
+                <SeletorBusca
+                  texto="Categoria *"
+                  valor={categoria}
+                  erro={Boolean(erros.categoria)}
+                  aoMudar={(v) => {
+                    setCategoria(v);
                     limparErro("categoria");
                   }}
-                >
-                  <option value="">Selecione...</option>
-                  {categoriasProduto.map((c) => (
-                    <option key={c.valor} value={c.valor}>
-                      {c.rotulo}
-                    </option>
-                  ))}
-                </S.SelectTema>
+                  opcoes={categoriasProduto.map((c) => ({ valor: c.valor, titulo: c.rotulo }))}
+                  placeholder="Selecione..."
+                  comBusca={false}
+                  nomeItens={["categoria", "categorias"]}
+                />
                 <MsgErro>{erros.categoria}</MsgErro>
               </div>
 
               <div className="col-md-6">
-                <label className="form-label" htmlFor="produto-fornecedor">
-                  Fornecedor *
-                </label>
-                <S.SelectTema
-                  id="produto-fornecedor"
-                  value={fornecedorId}
-                  $erro={Boolean(erros.fornecedorId)}
-                  onChange={(e) => {
-                    setFornecedorId(e.target.value);
+                <SeletorBusca
+                  texto="Fornecedor *"
+                  valor={fornecedorId}
+                  erro={Boolean(erros.fornecedorId)}
+                  aoMudar={(v) => {
+                    setFornecedorId(v);
                     limparErro("fornecedorId");
                   }}
-                >
-                  <option value="">Selecione...</option>
-                  {fornecedores.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {nomeFornecedor(f)}
-                    </option>
-                  ))}
-                </S.SelectTema>
+                  opcoes={fornecedores.map((f) => ({ valor: f.id, titulo: nomeFornecedor(f) }))}
+                  placeholder="Selecione..."
+                  ordenar
+                  textoBusca="Buscar fornecedor..."
+                  nomeItens={["fornecedor", "fornecedores"]}
+                  vazio="Nenhum fornecedor encontrado."
+                />
                 <MsgErro>{erros.fornecedorId}</MsgErro>
               </div>
             </div>

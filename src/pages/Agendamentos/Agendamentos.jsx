@@ -1,17 +1,31 @@
 import Modal from "../../components/Modal/Modal";
+import ModalConfirmacao from "../../components/Modal/ModalConfirmacao";
 import Input from "../../components/Input/Input.jsx";
 import { useDados } from "../../context/DadosContext";
-import Select from "../../components/Select/Select.jsx";
 import Button from "../../components/Button/Button";
 import ButtonX from "../../components/Button/ButtonX.jsx";
 import Tabela from "../../components/TabelaTeste/TabelaT.jsx";
+import Paginacao, { usePaginacao } from "../../components/Paginacao/Paginacao.jsx";
+import SeletorPet from "../../components/SeletorPet/SeletorPet.jsx";
+import SeletorBusca from "../../components/SeletorBusca/SeletorBusca.jsx";
+import SeletorData from "../../components/SeletorData/SeletorData.jsx";
+
+// horários da agenda: das 07:00 às 20:00, de 10 em 10 minutos
+const HORARIOS = Array.from({ length: (20 - 7) * 6 + 1 }, (_, i) => {
+  const minutos = 7 * 60 + i * 10;
+  return `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+});
+const OPCOES_HORARIO = HORARIOS.map((h) => ({ valor: h, titulo: h }));
 import BarraFiltro from "../../components/Filtro/BarraFiltro.jsx";
 import { X } from "lucide-react";
 import Form from "../../components/Forms/Forms";
+import SecaoForm from "../../components/Forms/SecaoForm.jsx";
+import ModalRodape from "../../components/Modal/ModalRodape.jsx";
 import * as S from "./Agendamentos.Styled";
 import CabecalhoPagina from "../../components/CabecalhoPagina/CabecalhoPagina.jsx";
 import { useEffect, useState } from "react";
 import api from "../../service/api";
+import { normalizarPet, normalizarServico, lista } from "../../utils/normalizar";
 import { alerta } from "../../utils/Alertas";
 import { confirmarExclusao, mensagemDaApi } from "../../components/ConfirmarExclusao/ConfirmarExclusao.jsx";
 
@@ -19,31 +33,54 @@ const Agendamentos = () => {
   const [openModal, setOpenModal] = useState(false);
 
   const [editandoId, setEditandoId] = useState(null);
+
+  // concluir, cancelar e reabrir pedem confirmação, na mesma janela do painel do dia
+  const [acaoStatus, setAcaoStatus] = useState(null); // { tipo: "concluir" | "cancelar" | "reabrir", item }
+  const [salvandoStatus, setSalvandoStatus] = useState(false);
   
   const [busca, setBusca] = useState("");
   const [filtroAtivo, setFiltroAtivo] = useState("todos");
-  const { clientes, pets, servicos, agendamentos, setAgendamentos } =
-    useDados();
+  const {
+    clientes, setClientes, pets, setPets, servicos, setServicos, agendamentos, setAgendamentos,
+  } = useDados();
+
+  // A tela precisa de clientes, pets e serviços para o formulário. Se ainda não foram
+  // carregados por outra tela (por exemplo, ao abrir Agendamentos direto ou dar F5), busca aqui.
+  useEffect(() => {
+    async function carregarApoio() {
+      const [rServ, rTut, rPets] = await Promise.allSettled([
+        servicos.length ? null : api.get("/api/servicos?size=200"),
+        clientes.length ? null : api.get("/api/tutores?size=200"),
+        pets.length ? null : api.get("/api/pets?size=200"),
+      ]);
+      if (rServ.value) setServicos(lista(rServ.value.data).map(normalizarServico));
+      if (rTut.value) setClientes(lista(rTut.value.data));
+      if (rPets.value) setPets(lista(rPets.value.data).map(normalizarPet));
+    }
+    carregarApoio();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [petId, setPetId] = useState("");
   const [servicosIds, setServicosIds] = useState([]);
   const [data, setData] = useState("");
   const [horario, setHorario] = useState("");
 
-  // Converte a resposta do Java para o formato usado na tela
+  // Converte a resposta do Java para o formato usado na tela.
+  // O back devolve "servicos" (lista com id, nome e preço de cada serviço) e "total" (soma).
   function formatarAgendamento(a) {
+    const itens = Array.isArray(a.servicos) ? a.servicos : [];
     return {
       id: a.id,
       pet: a.pet,
-      servico: a.servico,
+      servico: itens.length ? itens.map((s) => s.nome).join(", ") : a.servico,
+      servicosIds: itens.map((s) => s.id),
       valor:
-  servicos.find((s) => s.nome === a.servico)?.valor ??
-  servicos.find((s) => s.nome === a.servico)?.preco ??
-  a.valor ??
-  null,
+        a.total ??
+        (itens.length ? itens.reduce((soma, s) => soma + Number(s.preco ?? 0), 0) : null),
+      observacao: a.observacao ?? "",
       data: a.dataHora?.slice(0, 10),
       horario: a.dataHora?.slice(11, 16),
-      
       status: String(a.status ?? "AGENDADO").toUpperCase(),
     };
   }
@@ -75,6 +112,8 @@ const Agendamentos = () => {
   const filtros = [
     { chave: "todos", rotulo: "Todos", quantidade: agendamentos.length },
     { chave: "AGENDADO", rotulo: "Agendado", quantidade: contar("AGENDADO") },
+    { chave: "CONFIRMADO", rotulo: "Confirmado", quantidade: contar("CONFIRMADO") },
+    { chave: "EM_ANDAMENTO", rotulo: "Em andamento", quantidade: contar("EM_ANDAMENTO") },
     {
       chave: "CONCLUIDO",
       rotulo: "Concluído",
@@ -92,17 +131,20 @@ const Agendamentos = () => {
       (p) => p.nome === a.pet || p.id === a.petId,
     );
 
-    const servicoEncontrado = servicos.find(
-      (s) => s.nome === a.servico || s.id === a.servicoId,
-    );
+    // serviços do agendamento: pelos ids que o back devolve; para registros antigos, pelos nomes
+    let idsServicos = (a.servicosIds ?? []).filter((id) => servicos.some((s) => s.id === id));
+    if (!idsServicos.length && a.servico) {
+      const nomes = a.servico.split(",").map((n) => n.trim());
+      idsServicos = servicos.filter((s) => nomes.includes(s.nome)).map((s) => s.id);
+    }
 
-    if (!petEncontrado || !servicoEncontrado) {
-      alerta.erro("Não foi possível localizar o pet ou o serviço deste agendamento.");
+    if (!petEncontrado || !idsServicos.length) {
+      alerta.erro("Não foi possível localizar o pet ou os serviços deste agendamento.");
       return;
     }
 
-    let dataFormatada = "";
-    let horarioFormatado = "";
+    let dataFormatada = a.data ?? "";
+    let horarioFormatado = a.horario ?? "";
 
     if (Array.isArray(a.dataHora)) {
       const [ano, mes, dia, hora = 0, minuto = 0] = a.dataHora;
@@ -131,7 +173,7 @@ const Agendamentos = () => {
 
     setEditandoId(a.id);
     setPetId(String(petEncontrado.id));
-    setServicosIds([servicoEncontrado.id]);
+    setServicosIds(idsServicos);
     setData(dataFormatada);
     setHorario(horarioFormatado);
     
@@ -148,9 +190,8 @@ const Agendamentos = () => {
 
     const dados = {
       dataHora: `${dia}-${mes}-${ano} ${horario}:00`,
-      
       petID: Number(petId),
-      servicoID: Number(servicosIds[0]),
+      servicoIDs: servicosIds.map(Number),
     };
 
     try {
@@ -166,6 +207,7 @@ const Agendamentos = () => {
       setData("");
       setHorario("");
       setOpenModal(false);
+      alerta.sucesso("Agendamento cadastrado.");
     } catch (erro) {
       console.error("Erro ao cadastrar agendamento:", erro);
 
@@ -208,11 +250,12 @@ const Agendamentos = () => {
 
     const [ano, mes, dia] = data.split("-");
 
+    const atual = agendamentos.find((a) => a.id === editandoId);
     const dados = {
       dataHora: `${dia}-${mes}-${ano} ${horario}:00`,
-      
+      observacao: atual?.observacao || undefined,
       petID: Number(petId),
-      servicoID: Number(servicosIds[0]),
+      servicoIDs: servicosIds.map(Number),
     };
 
     try {
@@ -220,20 +263,7 @@ const Agendamentos = () => {
 
       setAgendamentos((atuais) =>
         atuais.map((a) =>
-          a.id === editandoId
-            ? {
-                ...a,
-                ...formatarAgendamento(resposta.data),
-                petId: Number(petId),
-                servicoId: Number(servicosIds[0]),
-                data,
-                horario,
-                
-                pet: pets.find((p) => p.id === Number(petId))?.nome,
-                servico: servicos.find((s) => s.id === Number(servicosIds[0]))
-                  ?.nome,
-              }
-            : a,
+          a.id === editandoId ? formatarAgendamento(resposta.data) : a,
         ),
       );
 
@@ -286,28 +316,84 @@ const Agendamentos = () => {
     .filter((s) => servicosIds.includes(s.id))
     .reduce((soma, s) => soma + Number(s.valor), 0);
 
-  async function mudarStatus(id, status) {
+  // rota do back para cada status e para quais status cada um pode ir
+  const ROTA_STATUS = {
+    AGENDADO: "reabrir", // só a partir de Concluído (o back recusa nos outros casos)
+    CONFIRMADO: "confirmar",
+    EM_ANDAMENTO: "iniciar",
+    CONCLUIDO: "concluido",
+    CANCELADO: "cancelar",
+  };
+  const PROXIMOS = {
+    AGENDADO: ["CONFIRMADO", "EM_ANDAMENTO", "CONCLUIDO", "CANCELADO"],
+    CONFIRMADO: ["EM_ANDAMENTO", "CONCLUIDO", "CANCELADO"],
+    EM_ANDAMENTO: ["CONCLUIDO", "CANCELADO"],
+    CONCLUIDO: ["AGENDADO"], // reabrir, caso tenha sido concluído por engano
+    CANCELADO: [],
+  };
+  const ROTULO_STATUS = {
+    AGENDADO: "Agendado",
+    CONFIRMADO: "Confirmado",
+    EM_ANDAMENTO: "Em andamento",
+    CONCLUIDO: "Concluído",
+    CANCELADO: "Cancelado",
+  };
+
+  // tipo de ação de cada status que precisa de confirmação
+  const ACAO_COM_CONFIRMACAO = { CONCLUIDO: "concluir", CANCELADO: "cancelar", AGENDADO: "reabrir" };
+
+  function mudarStatus(id, status) {
+    if (!ROTA_STATUS[status]) {
+      alerta.aviso("Não é possível voltar o agendamento para esse status.");
+      return;
+    }
+    const tipo = ACAO_COM_CONFIRMACAO[status];
+    if (tipo) {
+      const item = agendamentos.find((a) => a.id === id);
+      setAcaoStatus({ tipo, item, status });
+      return;
+    }
+    enviarStatus(id, status); // confirmar e iniciar não pedem confirmação
+  }
+
+  async function enviarStatus(id, status) {
     try {
-      let resposta;
-
-      if (status === "CANCELADO") {
-        resposta = await api.put(`/api/agendamentos/${id}/cancelar`);
-      } else if (status === "CONCLUIDO") {
-        resposta = await api.put(`/api/agendamentos/${id}/concluido`);
-      } else {
-        alerta.aviso("Não é possível voltar o agendamento para esse status.");
-        return;
-      }
-
+      const resposta = await api.put(`/api/agendamentos/${id}/${ROTA_STATUS[status]}`);
       const atualizado = formatarAgendamento(resposta.data);
-
       setAgendamentos((atuais) =>
         atuais.map((a) => (a.id === id ? atualizado : a)),
       );
+      return true;
     } catch (erro) {
       console.error("Erro ao mudar status:", erro.response?.data ?? erro);
       alerta.erro(mensagemDaApi(erro, "Não foi possível alterar o status no servidor."));
+      return false;
     }
+  }
+
+  async function confirmarAcaoStatus() {
+    setSalvandoStatus(true);
+    const ok = await enviarStatus(acaoStatus.item.id, acaoStatus.status);
+    setSalvandoStatus(false);
+    if (ok) {
+      alerta.sucesso(
+        {
+          concluir: "Atendimento concluído!",
+          cancelar: "Agendamento cancelado.",
+          reabrir: "Atendimento reaberto.",
+        }[acaoStatus.tipo],
+      );
+      setAcaoStatus(null);
+    }
+  }
+
+  function fecharModalAgendamento() {
+    setOpenModal(false);
+    setEditandoId(null);
+    setPetId("");
+    setServicosIds([]);
+    setData("");
+    setHorario("");
   }
 
   const visiveis = agendamentos.filter((a) => {
@@ -321,6 +407,13 @@ const Agendamentos = () => {
     return passaFiltro && passaBusca;
   });
 
+  // 8 agendamentos por página; trocar a busca ou a aba volta para a primeira
+  const paginacao = usePaginacao(visiveis, 8);
+  const { setPagina } = paginacao;
+  useEffect(() => {
+    setPagina(0);
+  }, [busca, filtroAtivo, setPagina]);
+
   const corStatus = {
     pendente: "bg-warning-subtle text-warning-emphasis",
     confirmado: "bg-success-subtle text-success-emphasis",
@@ -328,18 +421,22 @@ const Agendamentos = () => {
     cancelado: "bg-danger-subtle text-danger-emphasis",
   };
 
-  // cor do status: agendado = amarelo, concluído = verde, cancelado = vermelho
+  // cor do status: agendado = amarelo, confirmado = azul, em andamento = roxo,
+  // concluído = verde, cancelado = vermelho
   const estiloStatus = (status) => {
     const cores = {
-      CONCLUIDO: { fundo: "#dcfce7", texto: "#15803d", borda: "#86efac" },
-      CANCELADO: { fundo: "#fee2e2", texto: "#b91c1c", borda: "#fca5a5" },
+      CONFIRMADO: { fundo: "var(--st-confirmado-fundo)", texto: "var(--st-confirmado-texto)", borda: "var(--st-confirmado-borda)" },
+      EM_ANDAMENTO: { fundo: "var(--st-andamento-fundo)", texto: "var(--st-andamento-texto)", borda: "var(--st-andamento-borda)" },
+      CONCLUIDO: { fundo: "var(--st-concluido-fundo)", texto: "var(--st-concluido-texto)", borda: "var(--st-concluido-borda)" },
+      CANCELADO: { fundo: "var(--st-cancelado-fundo)", texto: "var(--st-cancelado-texto)", borda: "var(--st-cancelado-borda)" },
     };
-    const c = cores[status] ?? { fundo: "#fef3c7", texto: "#b45309", borda: "#fcd34d" };
+    const c = cores[status] ?? { fundo: "var(--st-agendado-fundo)", texto: "var(--st-agendado-texto)", borda: "var(--st-agendado-borda)" };
     return {
       backgroundColor: c.fundo,
       color: c.texto,
       borderColor: c.borda,
       opacity: 1, // o select travado (concluído/cancelado) não fica apagado
+      borderRadius: 999, // redondo, igual aos status do Dashboard
     };
   };
 
@@ -356,7 +453,7 @@ const Agendamentos = () => {
         </div>
       ),
     },
-    { chave: "servicos", rotulo: "Serviço", render: (a) => nomesServicos(a) },
+    { chave: "servicos", rotulo: "Serviços", render: (a) => nomesServicos(a) },
     {
       chave: "data",
       rotulo: "Data & Hora",
@@ -391,14 +488,18 @@ const Agendamentos = () => {
       render: (a) => (
         <select
           className="form-select form-select-sm mx-auto fw-semibold"
-          style={{ width: "auto", ...estiloStatus(a.status) }}
+          style={{ width: 160, ...estiloStatus(a.status) }} // mesma largura para todos os status
           value={a.status}
           onChange={(e) => mudarStatus(a.id, e.target.value)}
-          disabled={a.status === "CONCLUIDO" || a.status === "CANCELADO"}
+          disabled={!(PROXIMOS[a.status] ?? []).length}
         >
-          <option value="AGENDADO">Agendado</option>
-          <option value="CONCLUIDO">Concluído</option>
-          <option value="CANCELADO">Cancelado</option>
+          {[a.status, ...(PROXIMOS[a.status] ?? [])].map((st) => (
+            <option key={st} value={st}>
+              {a.status === "CONCLUIDO" && st === "AGENDADO"
+                ? "Reabrir"
+                : ROTULO_STATUS[st] ?? st}
+            </option>
+          ))}
         </select>
       ),
     },
@@ -410,7 +511,7 @@ const Agendamentos = () => {
         sobre="Agenda do petshop"
         icone="calendar3"
         titulo="Agendamentos"
-        subtitulo="Cada pet com o seu serviço e o seu horário."
+        subtitulo="Cada pet com os seus serviços e o seu horário."
         acao={
           <Button
             className="btn-primary"
@@ -432,128 +533,116 @@ const Agendamentos = () => {
           aoExcluir={excluirAgendamento}
           aoEditar={iniciarEdicao}
           campos={camposAgenda}
-          dados={visiveis}
+          dados={paginacao.itens}
         />
+        <Paginacao {...paginacao} rotulo={visiveis.length === 1 ? "agendamento" : "agendamentos"} solta />
       </S.FiltroT>
+      <ModalConfirmacao
+        aberto={!!acaoStatus}
+        perigo={acaoStatus?.tipo === "cancelar"}
+        titulo={
+          {
+            concluir: "Concluir atendimento",
+            cancelar: "Cancelar agendamento",
+            reabrir: "Reabrir atendimento",
+          }[acaoStatus?.tipo] ?? ""
+        }
+        texto={
+          acaoStatus &&
+          {
+            concluir: `Confirmar que o atendimento de ${acaoStatus.item?.pet} (${acaoStatus.item?.servico}) foi concluído? O valor entra na receita diária.`,
+            cancelar: `Tem certeza que deseja cancelar o agendamento de ${acaoStatus.item?.pet} (${acaoStatus.item?.servico})?`,
+            reabrir: `O atendimento de ${acaoStatus.item?.pet} (${acaoStatus.item?.servico}) volta para Agendado e o valor deixa de contar na receita do dia. Use quando ele foi concluído por engano.`,
+          }[acaoStatus.tipo]
+        }
+        textoConfirmar={
+          { concluir: "Sim, concluir", cancelar: "Sim, cancelar", reabrir: "Sim, reabrir" }[acaoStatus?.tipo] ?? "Confirmar"
+        }
+        carregando={salvandoStatus}
+        aoConfirmar={confirmarAcaoStatus}
+        aoFechar={() => !salvandoStatus && setAcaoStatus(null)}
+      />
       <div>
-        <Modal largura={980} isOpen={openModal}>
+        <Modal tema largura={980} isOpen={openModal} aoFechar={fecharModalAgendamento}>
           <Form
-            // props do formulario
-            hForm={
-              <ButtonX
-                //props do botao de sair
-                texto={<X fontSize={16} />}
-                onClick={() => setOpenModal(false)}
-              />
-            }
+            tema
+            hForm={<ButtonX tema texto={<X size={16} />} onClick={fecharModalAgendamento} />}
             tForm={editandoId ? "Alterar agendamento" : "Novo agendamento"}
           >
-            <div className="row g-4">
-              {/* ===== Esquerda: pet, data e total ===== */}
-              <div className="col-lg-5 d-flex flex-column gap-3">
-                <Select
-                  texto="Pet"
-                  valor={petId}
-                  onChange={(e) => setPetId(e.target.value)}
-                  placeholder="Escolha o pet"
-                  opcoes={pets.map((p) => {
-                    const dono = clientes.find((c) => c.id === p.donoId)?.nome;
-                    return { valor: p.id, rotulo: `${p.nome} (${dono})` };
-                  })}
-                />
-
-                <div className="row g-3">
-                  <div className="col-7">
-                    <Input
-                      onChange={(e) => setData(e.target.value)}
-                      valor={data}
-                      texto="Data"
-                      type="date"
-                    />
-                  </div>
-                  <div className="col-5">
-                    <Input
-                      onChange={(e) => setHorario(e.target.value)}
-                      valor={horario}
-                      texto="Horário"
-                      type="time"
-                    />
-                  </div>
+            <SecaoForm numero={1} titulo="Pet e horário" descricao="Quem vai ser atendido e quando.">
+              <div className="row g-3">
+                <div className="col-md-6">
+                  {/* lista com busca: não vira uma lista enorme quando há muitos pets */}
+                  <SeletorPet
+                    texto="Pet *"
+                    valor={petId}
+                    aoMudar={setPetId}
+                    placeholder="Escolha o pet"
+                    opcoes={pets.map((p) => ({
+                      valor: p.id,
+                      pet: p.nome,
+                      tutor: clientes.find((c) => String(c.id) === String(p.donoId))?.nome ?? "Sem tutor",
+                      detalhe: [p.especie, p.raca].filter(Boolean).join(" · "),
+                    }))}
+                  />
                 </div>
+                <div className="col-6 col-md-3">
+                  <SeletorData texto="Data *" valor={data} aoMudar={setData} />
+                </div>
+                <div className="col-6 col-md-3">
+                  <SeletorBusca
+                    texto="Horário *"
+                    valor={horario}
+                    aoMudar={setHorario}
+                    opcoes={HORARIOS.includes(horario) || !horario ? OPCOES_HORARIO : [{ valor: horario, titulo: horario }, ...OPCOES_HORARIO]}
+                    placeholder="--:--"
+                    textoBusca="Ex.: 14"
+                    nomeItens={["horário", "horários"]}
+                    vazio="Nenhum horário."
+                  />
+                </div>
+              </div>
+            </SecaoForm>
 
-                <div className="d-flex justify-content-between align-items-center border rounded-3 px-3 py-3 mt-auto">
+            <SecaoForm numero={2} titulo="Serviços" descricao="Marque um ou mais serviços. O total é somado automaticamente.">
+              <S.GradeServicos>
+                {servicos.map((s) => {
+                  const marcado = servicosIds.includes(s.id);
+                  return (
+                    <S.CartaoServico key={s.id} htmlFor={`serv-${s.id}`} $marcado={marcado}>
+                      <input
+                        id={`serv-${s.id}`}
+                        className="form-check-input mt-1 flex-shrink-0"
+                        type="checkbox"
+                        checked={marcado}
+                        onChange={() => alternarServico(s.id)}
+                      />
+                      <span className="nome">
+                        <strong>{s.nome}</strong>
+                        {s.duracao != null && <small>{s.duracao} min</small>}
+                      </span>
+                      <span className="preco">
+                        {Number(s.valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                      </span>
+                    </S.CartaoServico>
+                  );
+                })}
+              </S.GradeServicos>
+            </SecaoForm>
+
+            <ModalRodape
+              aoCancelar={fecharModalAgendamento}
+              aoConfirmar={editandoId ? editarAgendamento : addAgendamento}
+              textoConfirmar={editandoId ? "Salvar alterações" : "Cadastrar agendamento"}
+              extra={
+                <span className="d-flex align-items-baseline gap-2">
                   <span className="text-secondary fw-semibold">Total</span>
                   <span className="fw-bold fs-4">
-                    {valorTotal.toLocaleString("pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    })}
+                    {valorTotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                   </span>
-                </div>
-              </div>
-
-              {/* ===== Direita: serviços ===== */}
-              <div className="col-lg-7">
-                <label className="form-label">Serviços</label>
-                <div className="row g-2">
-                  {servicos.map((s) => {
-                    const marcado = servicosIds.includes(s.id);
-                    return (
-                      <div className="col-sm-6" key={s.id}>
-                        <label
-                          htmlFor={`serv-${s.id}`}
-                          className={`d-flex align-items-start gap-2 border rounded-3 p-3 h-100 ${
-                            marcado ? "border-primary bg-primary-subtle" : ""
-                          }`}
-                          style={{ cursor: "pointer" }}
-                        >
-                          <input
-                            id={`serv-${s.id}`}
-                            className="form-check-input mt-1 flex-shrink-0"
-                            type="checkbox"
-                            checked={marcado}
-                            onChange={() => alternarServico(s.id)}
-                          />
-                          <span className="flex-grow-1">
-                            <span className="d-block fw-semibold">{s.nome}</span>
-                            {s.duracao != null && (
-                              <span className="d-block small text-secondary">{s.duracao} min</span>
-                            )}
-                          </span>
-                          <span className="fw-bold text-nowrap">
-                            {Number(s.valor).toLocaleString("pt-BR", {
-                              style: "currency",
-                              currency: "BRL",
-                            })}
-                          </span>
-                        </label>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div className="d-flex justify-content-end gap-2 pt-3 mt-2 border-top">
-              <Button
-                className="btn-outline-secondary px-4"
-                onClick={() => {
-                  setOpenModal(false);
-                  setEditandoId(null);
-                  setPetId("");
-                  setServicosIds([]);
-                  setData("");
-                  setHorario("");
-                }}
-                texto="Cancelar"
-              />
-
-              <Button
-                className="btn-primary px-4"
-                onClick={editandoId ? editarAgendamento : addAgendamento}
-                texto={editandoId ? "Salvar alterações" : "Cadastrar"}
-              />
-            </div>
+                </span>
+              }
+            />
           </Form>
         </Modal>
       </div>

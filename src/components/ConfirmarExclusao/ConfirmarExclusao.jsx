@@ -18,6 +18,7 @@ export function confirmarExclusao({
   titulo = "Excluir registro?",
   mensagem = "Esta ação não pode ser desfeita.",
   textoConfirmar = "Excluir",
+  tom = "perigo", // "perigo" (vermelho, para excluir) ou "aviso" (amarelo, para ações que podem ser desfeitas)
 } = {}) {
   return new Promise((resolve) => {
     if (!abrirDialogo) {
@@ -25,7 +26,7 @@ export function confirmarExclusao({
       resolve(false);
       return;
     }
-    abrirDialogo({ titulo, mensagem, textoConfirmar, resolve });
+    abrirDialogo({ titulo, mensagem, textoConfirmar, tom, resolve });
   });
 }
 
@@ -82,7 +83,7 @@ export function DialogoConfirmacao() {
       onMouseDown={(e) => e.target === e.currentTarget && responder(false)}
     >
       <div
-        className="pet-confirmar"
+        className={`pet-confirmar${pedido.tom === "aviso" ? " pet-confirmar--aviso" : ""}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="pet-confirmar-titulo"

@@ -9,11 +9,11 @@ export default function AvisoEstoque({ quantidade, itens = [], aoClicar }) {
       onClick={aoClicar}
       className="d-flex align-items-start gap-3 w-100 text-start px-4 py-3 fw-medium"
       style={{
-        background: "#fef3c7",
-        border: "1px solid #fcd34d",
+        background: "var(--aviso-fundo)",
+        border: "1px solid var(--aviso-borda)",
         borderRadius: 20,
         boxShadow: "var(--ps-sombra)",
-        color: "#78350f",
+        color: "var(--aviso-texto)",
         marginBottom: 20,
       }}
     >
@@ -27,7 +27,7 @@ export default function AvisoEstoque({ quantidade, itens = [], aoClicar }) {
               <span
                 key={i.produto}
                 className="badge rounded-pill fw-semibold px-3 py-2"
-                style={{ background: "#fde68a", color: "#78350f" }}
+                style={{ background: "var(--aviso-chip)", color: "var(--aviso-texto)" }}
               >
                 {i.produto} · {i.saldo} un.
               </span>

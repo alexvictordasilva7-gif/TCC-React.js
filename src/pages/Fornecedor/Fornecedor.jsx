@@ -8,10 +8,13 @@ import Modal from "../../components/Modal/Modal";
 import ButtonX from "../../components/Button/ButtonX.jsx";
 import { X } from "lucide-react";
 import Input from "../../components/Input/Input";
-import Select from "../../components/Select/Select";
+import SeletorBusca from "../../components/SeletorBusca/SeletorBusca.jsx";
 import Button from "../../components/Button/Button";
 import Form from "../../components/Forms/Forms";
+import SecaoForm from "../../components/Forms/SecaoForm.jsx";
+import ModalRodape from "../../components/Modal/ModalRodape.jsx";
 import Tabela from "../../components/TabelaTeste/TabelaT";
+import Paginacao, { usePaginacao } from "../../components/Paginacao/Paginacao.jsx";
 import CardResumo from "../../components/Cards/CardResumo";
 import BarraFiltro from "../../components/Filtro/BarraFiltro";
 import * as S from "./Fornecedor.Styled";
@@ -215,6 +218,13 @@ const Fornecedor = () => {
     return passaFiltro && passaBusca;
   });
 
+  // 5 fornecedores por página; trocar a busca ou a aba volta para a primeira
+  const paginacao = usePaginacao(visiveis, 5);
+  const { setPagina } = paginacao;
+  useEffect(() => {
+    setPagina(0);
+  }, [busca, filtroAtivo, setPagina]);
+
   // ---------- colunas ----------
   const camposFornecedores = [
     {
@@ -346,110 +356,117 @@ const Fornecedor = () => {
 
       <Tabela
         campos={camposFornecedores}
-        dados={visiveis}
+        dados={paginacao.itens}
         aoEditar={abrirEditar}
         aoExcluir={deletarFornecedor}
       />
+      <Paginacao {...paginacao} rotulo={visiveis.length === 1 ? "fornecedor" : "fornecedores"} solta />
 
-      <Modal largura={860} isOpen={openModal}>
+      <Modal tema largura={960} isOpen={openModal} aoFechar={fecharModal}>
         <Form
-          hForm={<ButtonX texto={<X size={16} />} onClick={fecharModal} />}
+          tema
+          hForm={<ButtonX tema texto={<X size={16} />} onClick={fecharModal} />}
           tForm={fornecedorEditando ? "Editar fornecedor" : "Novo fornecedor"}
         >
-          <div className="row g-3">
-            <div className="col-md-8">
-              <Input
-                onChange={(e) => setRazaoSocial(e.target.value)}
-                valor={razaoSocial}
-                texto="Razão Social / Nome"
-                type="text"
-              />
-            </div>
-            <div className="col-md-4">
-              <Input
-                onChange={(e) => setCnpj(e.target.value)}
-                valor={cnpj}
-                texto="CNPJ"
-                type="text"
-              />
-            </div>
-
-            <div className="col-md-4">
-              <Input
-                onChange={(e) => setNomeContato(e.target.value)}
-                valor={nomeContato}
-                texto="Nome do Contato"
-                type="text"
-              />
-            </div>
-            <div className="col-md-4">
-              <Input
-                onChange={(e) => setTelefone(e.target.value)}
-                valor={telefone}
-                texto="Telefone"
-                type="text"
-              />
-            </div>
-            <div className="col-md-4">
-              <Input
-                onChange={(e) => setEmail(e.target.value)}
-                valor={email}
-                texto="Email"
-                type="text"
-              />
-            </div>
-
-            <div className="col-12">
-              <label className="form-label fw-semibold mb-0">Endereço</label>
-            </div>
-            <div className="col-12">
-              <CampoEndereco valor={endereco} onChange={setEndereco} />
-            </div>
-
-            <div className="col-md-6">
-              <Select
-                texto="Categoria"
-                valor={categoria}
-                onChange={(e) => setCategoria(e.target.value)}
-                opcoes={categoriasProduto}
-                placeholder="Escolha a categoria"
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label">Status</label>
-              <div className="d-flex gap-4 align-items-center" style={{ height: 40 }}>
-                {["Ativo", "Inativo"].map((opcao) => (
-                  <div className="form-check mb-0" key={opcao}>
-                    <input
-                      className="form-check-input"
-                      type="radio"
-                      name="status"
-                      id={`status-${opcao}`}
-                      value={opcao}
-                      checked={status === opcao}
-                      onChange={(e) => setStatus(e.target.value)}
-                    />
-                    <label className="form-check-label" htmlFor={`status-${opcao}`}>
-                      {opcao}
-                    </label>
-                  </div>
-                ))}
+          <SecaoForm numero={1} titulo="Dados do fornecedor" descricao="Empresa que fornece os produtos do estoque.">
+            <div className="row g-3">
+              <div className="col-md-8">
+                <Input
+                  tema
+                  onChange={(e) => setRazaoSocial(e.target.value)}
+                  valor={razaoSocial}
+                  texto="Razão Social / Nome"
+                  placeholder="Ex.: PetHigiene Distribuidora"
+                  autoFocus
+                />
+              </div>
+              <div className="col-md-4">
+                <Input
+                  tema
+                  onChange={(e) => setCnpj(e.target.value)}
+                  valor={cnpj}
+                  texto="CNPJ"
+                  placeholder="00.000.000/0000-00"
+                />
+              </div>
+              <div className="col-md-6">
+                <SeletorBusca
+                  texto="Categoria"
+                  valor={categoria}
+                  aoMudar={setCategoria}
+                  opcoes={categoriasProduto.map((c) => ({ valor: c.valor, titulo: c.rotulo }))}
+                  placeholder="Escolha a categoria"
+                  comBusca={false}
+                  nomeItens={["categoria", "categorias"]}
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label">Status</label>
+                <div className="d-flex gap-4 align-items-center" style={{ height: 44 }}>
+                  {["Ativo", "Inativo"].map((opcao) => (
+                    <div className="form-check mb-0" key={opcao}>
+                      <input
+                        className="form-check-input"
+                        type="radio"
+                        name="status"
+                        id={`status-${opcao}`}
+                        value={opcao}
+                        checked={status === opcao}
+                        onChange={(e) => setStatus(e.target.value)}
+                      />
+                      <label className="form-check-label" htmlFor={`status-${opcao}`}>
+                        {opcao}
+                      </label>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          </SecaoForm>
 
-          <div className="d-flex justify-content-end gap-2 pt-3 mt-2 border-top">
-            <Button
-              className="btn-outline-secondary px-4"
-              onClick={fecharModal}
-              texto="Cancelar"
-            />
-            <Button
-              className="btn-primary px-4"
-              onClick={salvarFornecedor}
-              texto={fornecedorEditando ? "Salvar alterações" : "Cadastrar fornecedor"}
-            />
-          </div>
+          <SecaoForm numero={2} titulo="Contato" descricao="Com quem o pet shop fala para fazer os pedidos.">
+            <div className="row g-3">
+              <div className="col-md-4">
+                <Input
+                  tema
+                  onChange={(e) => setNomeContato(e.target.value)}
+                  valor={nomeContato}
+                  texto="Nome do contato"
+                  placeholder="Ex.: Carlos"
+                />
+              </div>
+              <div className="col-md-4">
+                <Input
+                  tema
+                  onChange={(e) => setTelefone(e.target.value)}
+                  valor={telefone}
+                  texto="Telefone"
+                  type="tel"
+                  placeholder="(00) 00000-0000"
+                />
+              </div>
+              <div className="col-md-4">
+                <Input
+                  tema
+                  onChange={(e) => setEmail(e.target.value)}
+                  valor={email}
+                  texto="E-mail"
+                  type="email"
+                  placeholder="exemplo@email.com"
+                />
+              </div>
+            </div>
+          </SecaoForm>
+
+          <SecaoForm numero={3} titulo="Endereço" descricao="Digite o CEP: rua, bairro, cidade e UF são preenchidos sozinhos.">
+            <CampoEndereco tema valor={endereco} onChange={setEndereco} />
+          </SecaoForm>
+
+          <ModalRodape
+            aoCancelar={fecharModal}
+            aoConfirmar={salvarFornecedor}
+            textoConfirmar={fornecedorEditando ? "Salvar alterações" : "Cadastrar fornecedor"}
+          />
         </Form>
       </Modal>
     </div>

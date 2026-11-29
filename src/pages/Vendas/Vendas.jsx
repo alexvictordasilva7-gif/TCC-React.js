@@ -8,6 +8,7 @@ import { useDados } from "../../context/DadosContext";
 import { categoriasProduto, formasPagamento } from "../../utils/opcoes";
 import { alerta } from "../../utils/Alertas";
 import api from "../../service/api";
+import Paginacao, { usePaginacao } from "../../components/Paginacao/Paginacao.jsx";
 
 const moeda = (v) =>
   Number(v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -110,6 +111,9 @@ function Vendas() {
     : vendasHoje.reduce((soma, v) => soma + v.total, 0);
   const quantidadeHoje = hojeBack ? Number(hojeBack.quantidade) : vendasHoje.length;
   const itensVendidos = vendasHoje.reduce((soma, v) => soma + v.itens, 0);
+
+  // vendas de hoje em páginas de 5 (a mais recente primeiro)
+  const paginacaoVendas = usePaginacao(vendasHoje, 5);
 
   // ---------- filtro e busca ----------
   const semAcento = (t) =>
@@ -380,7 +384,7 @@ function Vendas() {
                 </tr>
               </thead>
               <tbody>
-                {vendasHoje.map((v) => (
+                {paginacaoVendas.itens.map((v) => (
                   <tr key={`${v.numero}-${v.hora}`}>
                     <td className="numero">#{String(v.numero).padStart(4, "0")}</td>
                     <td className="fw-semibold">{v.cliente}</td>
@@ -394,6 +398,7 @@ function Vendas() {
             </table>
           </div>
         )}
+        <Paginacao {...paginacaoVendas} rotulo={vendasHoje.length === 1 ? "venda" : "vendas"} />
       </S.CaixaTabela>
 
       {/* carrinho */}

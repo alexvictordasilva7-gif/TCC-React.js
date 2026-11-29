@@ -39,10 +39,23 @@ export const BackModalTema = styled(BackModal)`
 export const ModalContentTema = styled(ModalContent)`
   background-color: var(--ps-superficie);
   color: var(--ps-texto);
-  padding: 28px 32px;
+  padding: 0;
   max-height: 92vh;
+  overflow: hidden; /* quem rola é a RolagemTema, então a barra não sai pelos cantos */
   border-radius: 24px;
   border: 1px solid var(--ps-borda);
   box-shadow: 0 30px 80px rgba(17, 24, 39, 0.35);
   animation: ${aparecer} 0.18s ease-out;
+`;
+
+/* área que rola dentro do modal "tema": a barra fica fina e longe dos cantos */
+export const RolagemTema = styled.div`
+  max-height: calc(92vh - 24px);
+  overflow-y: auto;
+  margin: 12px 8px 12px 0;
+  padding: 16px 24px 16px 32px;
+
+  @media (max-width: 576px) {
+    padding: 12px 14px 12px 18px;
+  }
 `;

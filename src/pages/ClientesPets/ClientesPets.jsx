@@ -9,6 +9,7 @@ import ModalRodape from "../../components/Modal/ModalRodape.jsx";
 import BarraFiltro from "../../components/Filtro/BarraFiltro.jsx";
 import CardResumo from "../../components/Cards/CardResumo.jsx";
 import CabecalhoPagina from "../../components/CabecalhoPagina/CabecalhoPagina.jsx";
+import Paginacao, { usePaginacao } from "../../components/Paginacao/Paginacao.jsx";
 import { useDados } from "../../context/DadosContext";
 import { alerta } from "../../utils/Alertas";
 import { normalizarPet, lista, mensagemDeErro } from "../../utils/normalizar";
@@ -96,6 +97,13 @@ export default function ClientesPets() {
         .some((v) => String(v).toLowerCase().includes(termo)),
     );
   }, [tutores, busca]);
+
+  // 5 tutores por página, igual ao histórico de Relatórios
+  const paginacao = usePaginacao(visiveis, 5);
+  const { setPagina } = paginacao;
+  useEffect(() => {
+    setPagina(0); // buscou algo: começa da primeira página
+  }, [busca, setPagina]);
 
   /* ---------- abrir / fechar ---------- */
   function abrirNovo() {
@@ -315,8 +323,9 @@ export default function ClientesPets() {
           {busca ? "Nenhum resultado para essa busca." : "Nenhum tutor cadastrado ainda."}
         </S.EstadoVazio>
       ) : (
+        <>
         <S.Lista>
-          {visiveis.map((t) => (
+          {paginacao.itens.map((t) => (
             <S.Card key={t.id}>
               <S.Tutor>
                 <S.LinhaTutor>
@@ -370,6 +379,8 @@ export default function ClientesPets() {
             </S.Card>
           ))}
         </S.Lista>
+        <Paginacao {...paginacao} rotulo={visiveis.length === 1 ? "tutor" : "tutores"} solta />
+        </>
       )}
 
       {/* ===== Modal: tutor + pets ===== */}
