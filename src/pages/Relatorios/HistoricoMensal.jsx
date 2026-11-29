@@ -14,6 +14,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import api from "../../service/api";
+import SeletorBusca from "../../components/SeletorBusca/SeletorBusca.jsx";
 
 /*
   Histórico mensal de serviços (dentro de Relatórios).
@@ -25,8 +26,8 @@ import api from "../../service/api";
 const TAMANHO = 5;
 
 const STATUS = {
-  CONCLUIDO: { rotulo: "Concluído", Icone: CircleCheck, fundo: "#dcfce7", texto: "#15803d" },
-  CANCELADO: { rotulo: "Cancelado", Icone: CircleX, fundo: "#fee2e2", texto: "#b91c1c" },
+  CONCLUIDO: { rotulo: "Concluído", Icone: CircleCheck, fundo: "var(--st-concluido-fundo)", texto: "var(--st-concluido-texto)" },
+  CANCELADO: { rotulo: "Cancelado", Icone: CircleX, fundo: "var(--st-cancelado-fundo)", texto: "var(--st-cancelado-texto)" },
 };
 
 const moeda = (v) =>
@@ -159,18 +160,22 @@ export default function HistoricoMensal({ mes }) {
               aria-label="Buscar pet, tutor ou serviço"
             />
           </label>
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
+          <SeletorBusca
+            className="status"
+            compacto
+            valor={status || "TODOS"}
+            aoMudar={(v) => {
+              setStatus(v === "TODOS" ? "" : v);
               setPagina(0);
             }}
-            aria-label="Filtrar por status"
-          >
-            <option value="">Todos</option>
-            <option value="CONCLUIDO">Concluídos</option>
-            <option value="CANCELADO">Cancelados</option>
-          </select>
+            opcoes={[
+              { valor: "TODOS", titulo: "Todos" },
+              { valor: "CONCLUIDO", titulo: "Concluídos" },
+              { valor: "CANCELADO", titulo: "Cancelados" },
+            ]}
+            comBusca={false}
+            nomeItens={["opção", "opções"]}
+          />
           <button type="button" className="pdf" onClick={exportarPdf} disabled={baixando || total === 0}>
             <FileDown size={15} /> {baixando ? "Gerando..." : "PDF"}
           </button>
@@ -371,6 +376,10 @@ const Controles = styled.div`
     }
   }
 
+  .status {
+    width: 150px;
+  }
+
   select {
     height: 38px;
     padding: 0 30px 0 12px;
@@ -461,8 +470,8 @@ const Erro = styled.div`
   margin: 0 24px 12px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--st-cancelado-fundo);
+  color: var(--st-cancelado-texto);
   font-size: 13px;
   font-weight: 600;
 `;
@@ -596,6 +605,8 @@ const Tabela = styled.div`
 const Etiqueta = styled.span`
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 112px; /* Concluído e Cancelado do mesmo tamanho */
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;

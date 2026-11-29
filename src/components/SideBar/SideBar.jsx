@@ -174,7 +174,9 @@ function SideBar() {
         {/* recolhida: avatar e botões um embaixo do outro; aberta: tudo em uma linha */}
         <S.ProfileContainer $recolhida={recolhida}>
           <S.UsuarioRodape $recolhida={recolhida} title={recolhida ? nomeUsuario : undefined}>
-            <S.ProfileAvatar aria-hidden="true">{iniciais}</S.ProfileAvatar>
+            <S.ProfileAvatar to="/Perfil" title="Abrir meu perfil" aria-label="Abrir meu perfil">
+              {iniciais}
+            </S.ProfileAvatar>
             {!recolhida && (
               <S.ProfileInfo>
                 <strong>{nomeUsuario}</strong>

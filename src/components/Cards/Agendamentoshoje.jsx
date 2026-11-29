@@ -1,11 +1,13 @@
 import styled from "styled-components";
+import { useEffect } from "react";
 import { PawPrint } from "lucide-react";
+import Paginacao, { usePaginacao } from "../Paginacao/Paginacao.jsx";
 
 // Cores de status iguais às da tela de Agendamentos
 const STATUS = {
-  AGENDADO: { rotulo: "agendados", singular: "Agendado", fundo: "#fef3c7", cor: "#b45309", borda: "#fcd34d" },
-  CONCLUIDO: { rotulo: "concluídos", singular: "Concluído", fundo: "#dcfce7", cor: "#15803d", borda: "#86efac" },
-  CANCELADO: { rotulo: "cancelados", singular: "Cancelado", fundo: "#fee2e2", cor: "#b91c1c", borda: "#fca5a5" },
+  AGENDADO: { rotulo: "agendados", singular: "Agendado", fundo: "var(--st-agendado-fundo)", cor: "var(--st-agendado-texto)", borda: "var(--st-agendado-borda)" },
+  CONCLUIDO: { rotulo: "concluídos", singular: "Concluído", fundo: "var(--st-concluido-fundo)", cor: "var(--st-concluido-texto)", borda: "var(--st-concluido-borda)" },
+  CANCELADO: { rotulo: "cancelados", singular: "Cancelado", fundo: "var(--st-cancelado-fundo)", cor: "var(--st-cancelado-texto)", borda: "var(--st-cancelado-borda)" },
 };
 
 const moeda = (v) =>
@@ -62,8 +64,7 @@ const Lista = styled.ul`
   list-style: none;
   margin: 0;
   padding: 6px 22px;
-  max-height: 420px; /* 20 agendamentos não quebram o layout */
-  overflow-y: auto;
+  /* sem rolagem: a lista é dividida em páginas de 5 */
 `;
 
 const Linha = styled.li`
@@ -122,7 +123,8 @@ const Linha = styled.li`
   }
 
   .acoes {
-    width: 190px;
+    width: 216px; /* cabe dois botões de 100px + espaço */
+    flex-shrink: 0;
     display: flex;
     justify-content: flex-end;
     gap: 8px;
@@ -142,6 +144,8 @@ const BotaoAcao = styled.button`
   border: 1.5px solid ${({ $s }) => $s.borda};
   border-radius: 999px;
   padding: 5px 14px;
+  min-width: 100px; /* botões do mesmo tamanho */
+  text-align: center;
   font-size: 13px;
   font-weight: 600;
   background: var(--ps-superficie);
@@ -154,6 +158,9 @@ const BotaoAcao = styled.button`
 `;
 
 const Etiqueta = styled.span`
+  display: inline-block;
+  min-width: 100px; /* Agendado, Concluído e Cancelado do mesmo tamanho */
+  text-align: center;
   border-radius: 999px;
   padding: 6px 14px;
   font-size: 12px;
@@ -169,9 +176,16 @@ const Vazio = styled.p`
   color: var(--ps-texto-suave);
 `;
 
-export default function AgendamentosHoje({ itens, filtro, aoMudarFiltro, aoConcluir, aoCancelar }) {
+export default function AgendamentosHoje({ itens, filtro, aoMudarFiltro, aoConcluir, aoCancelar, aoReabrir }) {
   const contar = (s) => itens.filter((i) => i.status === s).length;
   const visiveis = filtro ? itens.filter((i) => i.status === filtro) : itens;
+
+  // 5 agendamentos por página; trocar o filtro volta para a primeira
+  const paginacao = usePaginacao(visiveis, 5);
+  const { setPagina } = paginacao;
+  useEffect(() => {
+    setPagina(0);
+  }, [filtro, setPagina]);
 
   return (
     <Caixa>
@@ -205,7 +219,7 @@ export default function AgendamentosHoje({ itens, filtro, aoMudarFiltro, aoConcl
       <Lista>
         {visiveis.length === 0 && <Vazio>Nenhum agendamento por aqui.</Vazio>}
 
-        {visiveis.map((item) => (
+        {paginacao.itens.map((item) => (
           <Linha key={item.id}>
             <span className="icone" aria-hidden="true">
               <PawPrint size={18} />
@@ -235,12 +249,25 @@ export default function AgendamentosHoje({ itens, filtro, aoMudarFiltro, aoConcl
                   </BotaoAcao>
                 </>
               ) : (
-                <Etiqueta $s={STATUS[item.status]}>{STATUS[item.status].singular}</Etiqueta>
+                <>
+                  <Etiqueta $s={STATUS[item.status]}>{STATUS[item.status].singular}</Etiqueta>
+                  {item.status === "CONCLUIDO" && aoReabrir && (
+                    <BotaoAcao
+                      type="button"
+                      $s={STATUS.AGENDADO}
+                      title="Concluído por engano? Volta para Agendado."
+                      onClick={() => aoReabrir(item)}
+                    >
+                      Reabrir
+                    </BotaoAcao>
+                  )}
+                </>
               )}
             </div>
           </Linha>
         ))}
       </Lista>
+      <Paginacao {...paginacao} rotulo={visiveis.length === 1 ? "agendamento" : "agendamentos"} />
     </Caixa>
   );
 }

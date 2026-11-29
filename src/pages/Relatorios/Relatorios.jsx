@@ -61,15 +61,41 @@ const chaveDaData = (iso) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
 
-// últimos 3 meses para o seletor (hoje: novembro, outubro e setembro)
-const QTD_MESES = 3;
-const ultimosMeses = () => {
-  const hoje = new Date();
-  return Array.from({ length: QTD_MESES }, (_, i) => {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  });
+// mês de hoje, ex.: "2026-11"
+const mesDeHoje = () => chaveDaData(new Date());
+
+// meses do seletor: do mês atual para trás, sem passar do mês em que o sistema começou
+// (hoje: só novembro; em dezembro: dezembro e novembro; e assim por diante, até 12 meses)
+const INICIO_SISTEMA = "2026-11";
+const QTD_MESES = 12;
+const ultimosMeses = (atual = mesDeHoje()) => {
+  const { ano, mes } = partes(atual);
+  const meses = [];
+  for (let i = 0; i < QTD_MESES; i++) {
+    const d = new Date(ano, mes - 1 - i, 1); // new Date já passa de janeiro para dezembro do ano anterior
+    const chave = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    if (chave < INICIO_SISTEMA) break;
+    meses.push(chave);
+  }
+  return meses.length ? meses : [atual];
 };
+
+// acompanha o mês atual: se a tela ficar aberta e o mês virar, a lista anda sozinha
+function useMesAtual() {
+  const [mes, setMes] = useState(mesDeHoje);
+  useEffect(() => {
+    const conferir = () => setMes(mesDeHoje());
+    const timer = setInterval(conferir, 60 * 1000); // confere a cada minuto
+    window.addEventListener("focus", conferir); // e quando volta para a aba
+    document.addEventListener("visibilitychange", conferir);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", conferir);
+      document.removeEventListener("visibilitychange", conferir);
+    };
+  }, []);
+  return mes;
+}
 
 const lista = (dados) => dados?.content ?? dados ?? [];
 
@@ -111,13 +137,25 @@ function DicaGrafico({ active, payload, label, titulo, formato = moeda }) {
 
 function Relatorios() {
   const { vendas } = useDados();
-  const meses = useMemo(ultimosMeses, []);
+  const mesAtual = useMesAtual();
+  const meses = useMemo(() => ultimosMeses(mesAtual), [mesAtual]);
   // período: um mês ("2026-11") ou "todo"
   const [periodo, setPeriodo] = useState(meses[0]);
+
+  // o mês virou com a tela aberta: quem estava no mês atual passa para o novo
+  const [mesAnteriorDaTela, setMesAnteriorDaTela] = useState(mesAtual);
+  if (mesAnteriorDaTela !== mesAtual) {
+    setMesAnteriorDaTela(mesAtual);
+    if (periodo === mesAnteriorDaTela || (periodo !== "todo" && !meses.includes(periodo))) {
+      setPeriodo(meses[0]);
+    }
+  }
   const todo = periodo === "todo";
   // gráficos de comparação usam o mês escolhido (ou o atual, em "Todo o período")
   const mes = todo ? meses[0] : periodo;
   const anterior = mesAnterior(mes);
+  // só compara com o mês anterior se ele já era usado no sistema (outubro não entra)
+  const compararAnterior = anterior >= INICIO_SISTEMA;
   const nomePeriodo = todo ? "todo o período" : nomeMes(mes).toLowerCase();
 
   const [resumoServicos, setResumoServicos] = useState({ receita: 0, quantidade: 0 });
@@ -273,12 +311,12 @@ function Relatorios() {
       return mapa;
     };
     const atual = somar(vendasMes);
-    const ant = somar(vendasAnterior);
+    const ant = compararAnterior ? somar(vendasAnterior) : {}; // outubro não entra
     return [...new Set([...Object.keys(atual), ...Object.keys(ant)])]
       .map((nome) => ({ nome, atual: atual[nome] ?? 0, anterior: ant[nome] ?? 0 }))
       .sort((a, b) => b.atual - a.atual || b.anterior - a.anterior)
       .slice(0, 6);
-  }, [vendasMes, vendasAnterior]);
+  }, [vendasMes, vendasAnterior, compararAnterior]);
 
   // agendamentos (sempre o total)
   const fatias = agendamentos
@@ -413,7 +451,8 @@ function Relatorios() {
             <div>
               <h2>Receita acumulada no mês</h2>
               <p className="sub">
-                Serviços concluídos · {nomeCurto(mes)} x {nomeCurto(anterior)}
+                Serviços concluídos · {nomeCurto(mes)}
+                {compararAnterior && ` x ${nomeCurto(anterior)}`}
               </p>
             </div>
           </div>
@@ -427,16 +466,18 @@ function Relatorios() {
                   content={<DicaGrafico titulo={(d) => `Dia ${d}`} />}
                   cursor={{ stroke: "var(--ps-texto-suave)", strokeDasharray: "3 3" }}
                 />
-                <Line
-                  type="monotone"
-                  dataKey="anterior"
-                  name={nomeCurto(anterior)}
-                  stroke="var(--serie-anterior)"
-                  strokeWidth={2}
-                  strokeDasharray="5 4"
-                  dot={false}
-                  connectNulls={false}
-                />
+                {compararAnterior && (
+                  <Line
+                    type="monotone"
+                    dataKey="anterior"
+                    name={nomeCurto(anterior)}
+                    stroke="var(--serie-anterior)"
+                    strokeWidth={2}
+                    strokeDasharray="5 4"
+                    dot={false}
+                    connectNulls={false}
+                  />
+                )}
                 <Line
                   type="monotone"
                   dataKey="atual"
@@ -451,7 +492,9 @@ function Relatorios() {
             </ResponsiveContainer>
           </div>
           <S.Legenda>
-            <span><i style={{ background: "var(--serie-anterior)" }}></i>{nomeCurto(anterior)}</span>
+            {compararAnterior && (
+              <span><i style={{ background: "var(--serie-anterior)" }}></i>{nomeCurto(anterior)}</span>
+            )}
             <span><i style={{ background: "var(--serie-atual)" }}></i>{nomeCurto(mes)}</span>
           </S.Legenda>
         </S.Painel>
@@ -534,13 +577,16 @@ function Relatorios() {
             <div>
               <h2>Produtos mais vendidos</h2>
               <p className="sub">
-                Unidades vendidas · {nomeCurto(mes)} x {nomeCurto(anterior)}
+                Unidades vendidas · {nomeCurto(mes)}
+                {compararAnterior && ` x ${nomeCurto(anterior)}`}
               </p>
             </div>
           </div>
           <div className="corpo" style={{ overflow: "hidden" }}>
             {dadosProdutos.length === 0 ? (
-              <S.Vazio>Nenhuma venda de produto nestes dois meses.</S.Vazio>
+              <S.Vazio>
+                {compararAnterior ? "Nenhuma venda de produto nestes dois meses." : "Nenhuma venda de produto neste mês."}
+              </S.Vazio>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -568,14 +614,18 @@ function Relatorios() {
                   <Bar dataKey="atual" name={nomeCurto(mes)} fill="var(--serie-atual)" radius={[0, 4, 4, 0]}>
                     <LabelList dataKey="atual" position="right" style={{ fontSize: 12, fill: "var(--ps-texto)" }} />
                   </Bar>
-                  <Bar dataKey="anterior" name={nomeCurto(anterior)} fill="var(--serie-anterior)" radius={[0, 4, 4, 0]} />
+                  {compararAnterior && (
+                    <Bar dataKey="anterior" name={nomeCurto(anterior)} fill="var(--serie-anterior)" radius={[0, 4, 4, 0]} />
+                  )}
                 </BarChart>
               </ResponsiveContainer>
             )}
           </div>
           <S.Legenda>
             <span><i style={{ background: "var(--serie-atual)" }}></i>{nomeCurto(mes)}</span>
-            <span><i style={{ background: "var(--serie-anterior)" }}></i>{nomeCurto(anterior)}</span>
+            {compararAnterior && (
+              <span><i style={{ background: "var(--serie-anterior)" }}></i>{nomeCurto(anterior)}</span>
+            )}
           </S.Legenda>
         </S.Painel>
 

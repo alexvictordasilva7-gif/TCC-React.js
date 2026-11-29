@@ -185,8 +185,25 @@ export const ProfileContainer = styled.div`
   background: rgba(255, 255, 255, 0.12);
 `;
 
-export const ProfileAvatar = styled.div`
+/* avatar com as iniciais: também abre o perfil */
+export const ProfileAvatar = styled(NavLink)`
   flex-shrink: 0;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover,
+  &.active {
+    background: rgba(255, 255, 255, 0.28);
+    color: #fff;
+    transform: scale(1.06);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(255, 211, 107, 0.55);
+  }
+
   width: 40px;
   height: 40px;
   border-radius: 50%;

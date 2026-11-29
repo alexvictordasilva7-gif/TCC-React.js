@@ -162,6 +162,21 @@ export const GradePets = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 12px;
+
+  /* muitos pets: mostra 2 linhas e meia (a metade avisa que tem mais) e o resto fica na rolagem */
+  max-height: 200px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ps-borda) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--ps-borda);
+    border-radius: 999px;
+  }
 `;
 
 export const Pet = styled.div`
@@ -354,3 +369,4 @@ export const Rodape = styled.div`
   gap: 12px;
   padding-top: 6px;
 `;
+

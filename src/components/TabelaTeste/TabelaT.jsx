@@ -1,7 +1,7 @@
 export default function Tabela({ campos, dados, aoEditar, aoExcluir, classeLinha }) {
   return (
     <div
-      className="table-responsive bg-white rounded shadow-sm"
+      className="table-responsive bg-white rounded shadow-sm rolagem-fina"
       style={{ maxHeight: "80vh", overflowY: "auto" }}
     >
       <table className="table table-hover align-middle mb-0">

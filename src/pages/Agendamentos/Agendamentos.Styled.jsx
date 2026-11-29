@@ -33,3 +33,48 @@ export const Celula = styled.span`
  
 `;
 
+
+/* ===== serviços do modal (mesmo visual dos cartões de pet do Clientes & Pets) ===== */
+export const GradeServicos = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+`;
+
+export const CartaoServico = styled.label`
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1.5px solid ${({ $marcado }) => ($marcado ? "var(--ps-primaria)" : "var(--ps-borda)")};
+  background: ${({ $marcado }) => ($marcado ? "var(--ps-primaria-clara)" : "var(--ps-superficie-2)")};
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    border-color: var(--ps-primaria);
+  }
+
+  .nome {
+    flex: 1;
+    min-width: 0;
+
+    strong {
+      display: block;
+      font-weight: 600;
+      color: var(--ps-texto);
+    }
+    small {
+      display: block;
+      color: var(--ps-texto-suave);
+    }
+  }
+
+  .preco {
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--ps-texto);
+  }
+`;

@@ -18,12 +18,18 @@ function Modal({ isOpen, children, largura = 520, tema = false, aoFechar }) {
 
   return (
     <Fundo
+      className={tema ? "ps-tema" : undefined}
       onMouseDown={(e) => {
         if (aoFechar && e.target === e.currentTarget) aoFechar();
       }}
     >
       <Conteudo $largura={largura} role="dialog" aria-modal="true">
-        {children}
+        {tema ? (
+          // a rolagem fica aqui dentro, afastada das bordas arredondadas
+          <S.RolagemTema className="rolagem-fina">{children}</S.RolagemTema>
+        ) : (
+          children
+        )}
       </Conteudo>
     </Fundo>
   );

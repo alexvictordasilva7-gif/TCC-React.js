@@ -1,12 +1,14 @@
 import Modal from "../../components/Modal/Modal";
 import Input from "../../components/Input/Input";
-import Select from "../../components/Select/Select";
 import { useDados } from "../../context/DadosContext";
 import Button from "../../components/Button/Button";
-import ButtonX from "../../components/Button/Button";
+import ButtonX from "../../components/Button/ButtonX.jsx";
+import SecaoForm from "../../components/Forms/SecaoForm.jsx";
+import ModalRodape from "../../components/Modal/ModalRodape.jsx";
 import { categorias, servicosPet } from "../../utils/opcoes";
 import CardServico from "../../components/Cards/CardServico";
 import { X } from "lucide-react";
+import SeletorBusca from "../../components/SeletorBusca/SeletorBusca.jsx";
 import { alerta } from "../../utils/Alertas";
 import Form from "../../components/Forms/Forms";
 import * as S from "./Servicos.Styled";
@@ -222,92 +224,100 @@ const Servicos = () => {
       </div>
 
       <div>
-        <Modal largura={760} isOpen={openModal}>
+        <Modal tema largura={820} isOpen={openModal} aoFechar={fecharModal}>
           <Form
-            hForm={<ButtonX texto={<X size={16} />} onClick={fecharModal} />}
+            tema
+            hForm={<ButtonX tema texto={<X size={16} />} onClick={fecharModal} />}
             tForm={servicoEditando ? "Editar serviço" : "Novo serviço"}
           >
-            <div className="row g-3">
-              <div className="col-md-6">
-                <Select
-                  texto="Tipo de serviço *"
-                  valor={tipo}
-                  onChange={(e) => {
-                    setTipo(e.target.value);
-                    limparErro("tipo");
-                  }}
-                  opcoes={servicosPet}
-                  placeholder="Ex.: Banho e tosa"
-                />
-                <MsgErro>{erros.tipo}</MsgErro>
-              </div>
+            <SecaoForm numero={1} titulo="Dados do serviço" descricao="O que o pet shop oferece aos clientes.">
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <SeletorBusca
+                    texto="Tipo de serviço *"
+                    valor={tipo}
+                    aoMudar={(v) => {
+                      setTipo(v);
+                      limparErro("tipo");
+                    }}
+                    opcoes={servicosPet.map((s) => ({ valor: s.valor, titulo: s.rotulo }))}
+                    placeholder="Ex.: Banho e tosa"
+                    textoBusca="Buscar tipo de serviço..."
+                    nomeItens={["tipo", "tipos"]}
+                    vazio="Nenhum tipo encontrado."
+                  />
+                  <MsgErro>{erros.tipo}</MsgErro>
+                </div>
 
-              <div className="col-md-6">
-                <Select
-                  texto="Categoria *"
-                  valor={categoria}
-                  onChange={(e) => {
-                    setCategoria(e.target.value);
-                    limparErro("categoria");
-                  }}
-                  opcoes={categorias}
-                  placeholder="Ex.: Estética"
-                />
-                <MsgErro>{erros.categoria}</MsgErro>
-              </div>
+                <div className="col-md-6">
+                  <SeletorBusca
+                    texto="Categoria *"
+                    valor={categoria}
+                    aoMudar={(v) => {
+                      setCategoria(v);
+                      limparErro("categoria");
+                    }}
+                    opcoes={categorias.map((c) => ({ valor: c.valor, titulo: c.rotulo }))}
+                    placeholder="Ex.: Estética"
+                    comBusca={false}
+                    nomeItens={["categoria", "categorias"]}
+                  />
+                  <MsgErro>{erros.categoria}</MsgErro>
+                </div>
 
-              <div className="col-12">
-                <Input
-                  onChange={(e) => setDescricao(e.target.value)}
-                  valor={descricao}
-                  texto="Descrição"
-                  type="text"
-                  placeholder="Ex.: Banho com shampoo hipoalergênico"
-                  obrigatorio={false}
-                />
+                <div className="col-12">
+                  <Input
+                    tema
+                    onChange={(e) => setDescricao(e.target.value)}
+                    valor={descricao}
+                    texto="Descrição"
+                    type="text"
+                    placeholder="Ex.: Banho com shampoo hipoalergênico"
+                    obrigatorio={false}
+                  />
+                </div>
               </div>
+            </SecaoForm>
 
-              <div className="col-md-6">
-                <Input
-                  onChange={(e) => {
-                    setDuracao(e.target.value);
-                    limparErro("duracao");
-                  }}
-                  valor={duracao}
-                  texto="Duração (min) *"
-                  type="number"
-                  placeholder="Ex.: 60"
-                  erro={erros.duracao}
-                />
+            <SecaoForm numero={2} titulo="Duração e valor" descricao="Usados na agenda e no total do agendamento.">
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <Input
+                    tema
+                    onChange={(e) => {
+                      setDuracao(e.target.value);
+                      limparErro("duracao");
+                    }}
+                    valor={duracao}
+                    texto="Duração (min) *"
+                    type="number"
+                    placeholder="Ex.: 60"
+                    erro={erros.duracao}
+                  />
+                </div>
+
+                <div className="col-md-6">
+                  <Input
+                    tema
+                    onChange={(e) => {
+                      setValor(e.target.value);
+                      limparErro("valor");
+                    }}
+                    valor={valor}
+                    texto="Valor (R$) *"
+                    type="number"
+                    placeholder="Ex.: 80.00"
+                    erro={erros.valor}
+                  />
+                </div>
               </div>
+            </SecaoForm>
 
-              <div className="col-md-6">
-                <Input
-                  onChange={(e) => {
-                    setValor(e.target.value);
-                    limparErro("valor");
-                  }}
-                  valor={valor}
-                  texto="Valor (R$) *"
-                  type="number"
-                  placeholder="Ex.: 80.00"
-                  erro={erros.valor}
-                />
-              </div>
-            </div>
-
-            <div className="d-flex justify-content-end gap-2 pt-3 mt-2 border-top">
-              <Button
-                className="btn-outline-secondary px-4"
-                onClick={fecharModal}
-                texto="Cancelar"
-              />
-              <Button
-                className="btn-primary px-4"
-                onClick={salvarServico}
-                texto={servicoEditando ? "Salvar alterações" : "Cadastrar serviço"}
-              />
-            </div>
+            <ModalRodape
+              aoCancelar={fecharModal}
+              aoConfirmar={salvarServico}
+              textoConfirmar={servicoEditando ? "Salvar alterações" : "Cadastrar serviço"}
+            />
           </Form>
         </Modal>
       </div>

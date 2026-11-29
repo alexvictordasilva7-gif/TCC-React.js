@@ -29,7 +29,7 @@ export default function Dashboard() {
   const [resumo, setResumo] = useState(null);
   const [vendasHoje, setVendasHoje] = useState(null); // GET /api/vendas/hoje
   const [filtro, setFiltro] = useState(null); // null = todos
-  const [acao, setAcao] = useState(null); // { tipo: "concluir" | "cancelar", item }
+  const [acao, setAcao] = useState(null); // { tipo: "concluir" | "cancelar" | "reabrir", item }
   const [salvando, setSalvando] = useState(false);
 
   // tudo do dia vem do back: agenda de hoje + resumo (estoque baixo, clientes, pets)
@@ -86,12 +86,16 @@ export default function Dashboard() {
   const estoqueBaixo = resumo?.estoqueBaixo ?? [];
 
   async function confirmar() {
-    const rota = acao.tipo === "concluir" ? "concluido" : "cancelar";
+    const rota = { concluir: "concluido", cancelar: "cancelar", reabrir: "reabrir" }[acao.tipo];
     setSalvando(true);
     try {
       await api.put(`/api/agendamentos/${acao.item.id}/${rota}`);
       alerta.sucesso(
-        acao.tipo === "concluir" ? "Atendimento concluído!" : "Agendamento cancelado.",
+        {
+          concluir: "Atendimento concluído!",
+          cancelar: "Agendamento cancelado.",
+          reabrir: "Atendimento reaberto.",
+        }[acao.tipo],
       );
       setAcao(null);
       carregar(); // recarrega a agenda e a receita
@@ -151,24 +155,29 @@ export default function Dashboard() {
         aoMudarFiltro={setFiltro}
         aoConcluir={(item) => setAcao({ tipo: "concluir", item })}
         aoCancelar={(item) => setAcao({ tipo: "cancelar", item })}
+        aoReabrir={(item) => setAcao({ tipo: "reabrir", item })}
       />
 
       <ModalConfirmacao
         aberto={!!acao}
         perigo={acao?.tipo === "cancelar"}
         titulo={
-          acao?.tipo === "concluir"
-            ? "Concluir atendimento"
-            : "Cancelar agendamento"
+          {
+            concluir: "Concluir atendimento",
+            cancelar: "Cancelar agendamento",
+            reabrir: "Reabrir atendimento",
+          }[acao?.tipo] ?? ""
         }
         texto={
           acao &&
-          (acao.tipo === "concluir"
-            ? `Confirmar que o atendimento de ${acao.item.pet} (${acao.item.servico}) foi concluído? O valor entra na receita diária.`
-            : `Tem certeza que deseja cancelar o agendamento de ${acao.item.pet} (${acao.item.servico})?`)
+          {
+            concluir: `Confirmar que o atendimento de ${acao.item.pet} (${acao.item.servico}) foi concluído? O valor entra na receita diária.`,
+            cancelar: `Tem certeza que deseja cancelar o agendamento de ${acao.item.pet} (${acao.item.servico})?`,
+            reabrir: `O atendimento de ${acao.item.pet} (${acao.item.servico}) volta para Agendado e o valor deixa de contar na receita do dia. Use quando ele foi concluído por engano.`,
+          }[acao.tipo]
         }
         textoConfirmar={
-          acao?.tipo === "concluir" ? "Sim, concluir" : "Sim, cancelar"
+          { concluir: "Sim, concluir", cancelar: "Sim, cancelar", reabrir: "Sim, reabrir" }[acao?.tipo] ?? "Confirmar"
         }
         carregando={salvando}
         aoConfirmar={confirmar}

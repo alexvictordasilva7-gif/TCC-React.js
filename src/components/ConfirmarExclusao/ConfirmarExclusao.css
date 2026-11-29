@@ -104,6 +104,14 @@
   outline-offset: 2px;
 }
 
+/* tom de aviso: mesma estrutura, em amarelo (ex.: reabrir um atendimento concluído) */
+.pet-confirmar--aviso { border-left-color: #f59e0b; background: #fef7e6; color: #92400e; }
+.pet-confirmar--aviso .pet-confirmar__fechar { color: #92400e; }
+.pet-confirmar--aviso .pet-confirmar__corpo p { color: #7c3d0a; }
+.pet-confirmar--aviso .pet-confirmar__botao--cancelar { border-color: #fcd9a0; color: #92400e; }
+.pet-confirmar--aviso .pet-confirmar__botao--cancelar:hover { background: #fffaf0; }
+.pet-confirmar--aviso .pet-confirmar__botao--excluir { border-color: #d97706; background: #d97706; }
+
 @keyframes pet-confirmar-entra {
   from { opacity: 0; transform: translateY(-12px) scale(0.98); }
   to   { opacity: 1; transform: none; }
