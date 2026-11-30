@@ -1,6 +1,18 @@
 import { useRef, useState } from "react";
 import styled from "styled-components";
 import Input from "../Input/Input.jsx";
+import SeletorBusca from "../SeletorBusca/SeletorBusca.jsx";
+
+// os 27 estados (UF) para a lista de escolha
+const ESTADOS = [
+  ["AC", "Acre"], ["AL", "Alagoas"], ["AP", "Amapá"], ["AM", "Amazonas"], ["BA", "Bahia"],
+  ["CE", "Ceará"], ["DF", "Distrito Federal"], ["ES", "Espírito Santo"], ["GO", "Goiás"],
+  ["MA", "Maranhão"], ["MT", "Mato Grosso"], ["MS", "Mato Grosso do Sul"], ["MG", "Minas Gerais"],
+  ["PA", "Pará"], ["PB", "Paraíba"], ["PR", "Paraná"], ["PE", "Pernambuco"], ["PI", "Piauí"],
+  ["RJ", "Rio de Janeiro"], ["RN", "Rio Grande do Norte"], ["RS", "Rio Grande do Sul"],
+  ["RO", "Rondônia"], ["RR", "Roraima"], ["SC", "Santa Catarina"], ["SP", "São Paulo"],
+  ["SE", "Sergipe"], ["TO", "Tocantins"],
+].map(([sigla, nome]) => ({ valor: sigla, titulo: sigla, subtitulo: nome }));
 import api from "../../service/api";
 
 /*
@@ -158,7 +170,7 @@ export default function CampoEndereco({ valor, onChange, tema = false }) {
           obrigatorio={false}
         />
       </div>
-      <div className="col-md-4">
+      <div className="col-md-3">
         <Input
           tema={tema}
           texto="Complemento"
@@ -186,14 +198,17 @@ export default function CampoEndereco({ valor, onChange, tema = false }) {
           obrigatorio={false}
         />
       </div>
-      <div className="col-md-2">
-        <Input
-          tema={tema}
+      <div className="col-md-3">
+        {/* lista com os 27 estados; busca pela sigla ou pelo nome */}
+        <SeletorBusca
           texto="UF"
           valor={valor.uf}
-          onChange={(e) => mudar("uf", e.target.value.toUpperCase().slice(0, 2))}
-          placeholder="SP"
-          obrigatorio={false}
+          aoMudar={(uf) => mudar("uf", uf)}
+          opcoes={ESTADOS}
+          placeholder="Estado"
+          textoBusca="Buscar estado..."
+          nomeItens={["estado", "estados"]}
+          vazio="Nenhum estado encontrado."
         />
       </div>
     </div>

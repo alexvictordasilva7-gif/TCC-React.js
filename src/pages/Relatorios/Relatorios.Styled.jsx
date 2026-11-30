@@ -22,21 +22,17 @@ export const Pagina = styled.div`
   }
 `;
 
-export const SeletorMes = styled.select`
-  min-width: 200px;
-  height: 46px;
-  padding: 0 16px;
-  border: 1.5px solid var(--ps-borda);
-  border-radius: 14px;
-  background-color: var(--ps-superficie);
-  color: var(--ps-texto);
-  font-weight: 600;
-  box-shadow: var(--ps-sombra);
-  outline: none;
+/* seletor de período (SeletorBusca), no tamanho do botão do cabeçalho */
+export const SeletorMes = styled.div`
+  width: 220px;
 
-  &:focus {
-    border-color: var(--ps-primaria);
-    box-shadow: 0 0 0 3px var(--bs-focus-ring-color);
+  .form-select {
+    height: 46px;
+    min-height: 46px;
+    border-radius: 14px;
+    background-color: var(--ps-superficie);
+    font-weight: 600;
+    box-shadow: var(--ps-sombra);
   }
 `;
 
@@ -61,8 +57,11 @@ export const Kpi = styled.div`
   flex-direction: column;
   padding: 20px 22px;
   border-radius: 20px;
-  border: 1px solid ${({ $destaque }) => ($destaque ? "transparent" : "var(--ps-borda)")};
-  background: ${({ $destaque }) => ($destaque ? "var(--ps-preenchimento)" : "var(--ps-superficie)")};
+  border: 1px ${({ $separado }) => ($separado ? "dashed" : "solid")}
+    ${({ $destaque }) => ($destaque ? "transparent" : "var(--ps-borda)")};
+  /* $separado: indicador à parte (Ticket médio), com fundo mais apagado */
+  background: ${({ $destaque, $separado }) =>
+    $destaque ? "var(--ps-preenchimento)" : $separado ? "var(--ps-superficie-2)" : "var(--ps-superficie)"};
   color: ${({ $destaque }) => ($destaque ? "#fff" : "var(--ps-texto)")};
   box-shadow: var(--ps-sombra);
 
@@ -104,7 +103,7 @@ export const Kpi = styled.div`
 /* ===== faixa da conta do lucro ===== */
 export const Conta = styled.div`
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   padding: 14px;
   margin-bottom: 16px;
@@ -114,7 +113,7 @@ export const Conta = styled.div`
   box-shadow: var(--ps-sombra);
 
   @media (max-width: 1100px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   @media (max-width: 576px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -128,22 +127,29 @@ export const ItemConta = styled.div`
   justify-content: center;
   padding: 0 14px;
   border-radius: 14px;
-  background: ${({ $tipo }) =>
-    $tipo === "resultado" ? "rgba(25, 135, 84, 0.12)" : "var(--ps-primaria-clara)"};
+  background: ${({ $tipo, $negativo }) =>
+    $tipo === "resultado"
+      ? $negativo
+        ? "rgba(220, 38, 38, 0.12)"
+        : "rgba(25, 135, 84, 0.12)"
+      : "var(--ps-primaria-clara)"};
 
   span {
     font-size: 12px;
-    color: ${({ $tipo }) => ($tipo === "resultado" ? "var(--status-ok)" : "var(--ps-texto-suave)")};
+    color: ${({ $tipo, $negativo }) =>
+      $tipo === "resultado" ? ($negativo ? "var(--status-erro)" : "var(--status-ok)") : "var(--ps-texto-suave)"};
   }
 
   strong {
     font-size: 15px;
     white-space: nowrap;
-    color: ${({ $tipo }) =>
+    color: ${({ $tipo, $negativo }) =>
       $tipo === "saida"
         ? "var(--status-erro)"
         : $tipo === "resultado"
-          ? "var(--status-ok)"
+          ? $negativo
+            ? "var(--status-erro)"
+            : "var(--status-ok)"
           : $tipo === "vazio"
             ? "var(--ps-texto-suave)"
             : "var(--ps-texto)"};
@@ -514,5 +520,13 @@ export const Vazio = styled.p`
   padding: 40px 12px;
   text-align: center;
   font-size: 14px;
+  color: var(--ps-texto-suave);
+`;
+
+/* aviso embaixo da conta do lucro */
+export const NotaConta = styled.p`
+  grid-column: 1 / -1;
+  margin: 2px 4px 0;
+  font-size: 12px;
   color: var(--ps-texto-suave);
 `;

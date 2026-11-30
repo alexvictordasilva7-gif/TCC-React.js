@@ -31,6 +31,8 @@ import {
   iniciaisUsuario,
 } from "../../service/perfil.js";
 import * as S from "./Perfil.Styled.jsx";
+import { mascaraTelefone, telefoneCompleto, AVISO_TELEFONE, TAMANHO_TELEFONE } from "../../utils/mascaras.js";
+import { alerta } from "../../utils/Alertas";
 
 /*
   Tela "Meu perfil" ligada ao back-end:
@@ -53,13 +55,6 @@ function mesAno(data) {
 }
 
 // máscara simples de telefone: (11) 99999-9999
-function mascaraTelefone(v) {
-  const n = String(v ?? "").replace(/\D/g, "").slice(0, 11);
-  if (n.length <= 2) return n ? `(${n}` : "";
-  if (n.length <= 6) return `(${n.slice(0, 2)}) ${n.slice(2)}`;
-  if (n.length <= 10) return `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}`;
-  return `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
-}
 
 function Aviso({ aviso }) {
   if (!aviso) return null;
@@ -98,6 +93,13 @@ function CampoSenha({ id, rotulo, ajuda, inteiro, valor, aoMudar, autoComplete }
   );
 }
 
+// mensagens do Perfil no mesmo aviso (toast) das outras telas
+function avisar(aviso) {
+  if (!aviso) return;
+  if (aviso.tipo === "ok") alerta.sucesso(aviso.texto);
+  else alerta.erro(aviso.texto);
+}
+
 export default function Perfil() {
   const { escuro, alternarTema } = useTema();
 
@@ -110,18 +112,18 @@ export default function Perfil() {
   const [telefone, setTelefone] = useState("");
   const [endereco, setEndereco] = useState({ ...enderecoVazio });
   const [salvando, setSalvando] = useState(false);
-  const [avisoDados, setAvisoDados] = useState(null);
+  const setAvisoDados = avisar;
 
   // segurança
   const [senhaAtual, setSenhaAtual] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
   const [trocandoSenha, setTrocandoSenha] = useState(false);
-  const [avisoSenha, setAvisoSenha] = useState(null);
+  const setAvisoSenha = avisar;
 
   // preferências
   const [notificacoes, setNotificacoes] = useState(true);
-  const [avisoPref, setAvisoPref] = useState(null);
+  const setAvisoPref = avisar;
 
   function preencher(dados) {
     setPerfil(dados);
@@ -143,6 +145,11 @@ export default function Perfil() {
     setAvisoDados(null);
     if (!nome.trim()) {
       setAvisoDados({ tipo: "erro", texto: "Informe o nome completo." });
+      return;
+    }
+    // telefone é opcional, mas se for preenchido precisa estar completo
+    if (telefone.trim() && !telefoneCompleto(telefone)) {
+      alerta.aviso(AVISO_TELEFONE);
       return;
     }
     setSalvando(true);
@@ -331,6 +338,7 @@ export default function Perfil() {
                       value={telefone}
                       onChange={(e) => setTelefone(mascaraTelefone(e.target.value))}
                       placeholder="(00) 00000-0000"
+                      maxLength={TAMANHO_TELEFONE}
                       inputMode="tel"
                       autoComplete="tel"
                     />
@@ -348,7 +356,6 @@ export default function Perfil() {
                 </S.SubtituloCampo>
                 <CampoEndereco tema valor={endereco} onChange={setEndereco} />
 
-                <Aviso aviso={avisoDados} />
               </S.Corpo>
             </S.Caixa>
 
@@ -388,7 +395,6 @@ export default function Perfil() {
                 <S.BotaoLargo type="submit" disabled={trocandoSenha}>
                   <KeyRound size={16} /> {trocandoSenha ? "Alterando..." : "Alterar senha"}
                 </S.BotaoLargo>
-                <Aviso aviso={avisoSenha} />
               </S.Corpo>
             </S.Caixa>
 
@@ -429,7 +435,6 @@ export default function Perfil() {
                     onClick={mudarTema}
                   />
                 </S.Preferencia>
-                <Aviso aviso={avisoPref} />
               </S.Corpo>
             </S.Caixa>
           </S.Coluna>

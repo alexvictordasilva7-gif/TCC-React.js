@@ -33,7 +33,9 @@ const normalizar = (p) => ({
 });
 
 // produto à venda vale pelo preço de venda; o de uso interno, pelo custo
-const valorUnitario = (p) => Number(p.revenda ? p.preco : (p.precoCusto ?? 0));
+// valor do estoque é sempre pelo CUSTO (o que o pet shop pagou ao fornecedor),
+// para produtos à venda e de uso interno — prática contábil (CPC 16)
+const valorUnitario = (p) => Number(p.precoCusto ?? 0);
 
 const rotuloCategoria = (valor) =>
   categoriasProduto.find((c) => c.valor === valor)?.rotulo ?? valor;
@@ -509,7 +511,7 @@ function Estoque() {
     },
     {
       chave: "total",
-      rotulo: "Total",
+      rotulo: "Total (custo)",
       render: (p) => (
         <span className="fw-semibold text-success">
           {moeda(p.quantidade * valorUnitario(p))}
@@ -583,7 +585,7 @@ function Estoque() {
         </div>
         <div className="col-md-6 col-xl-3">
           <CardResumo
-            titulo="Valor Total"
+            titulo="Valor em estoque (custo)"
             valor={moeda(valorTotal)}
             icone="currency-dollar"
             corIcone="#198754"

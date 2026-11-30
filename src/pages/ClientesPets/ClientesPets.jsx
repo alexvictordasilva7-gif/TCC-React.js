@@ -9,6 +9,7 @@ import ModalRodape from "../../components/Modal/ModalRodape.jsx";
 import BarraFiltro from "../../components/Filtro/BarraFiltro.jsx";
 import CardResumo from "../../components/Cards/CardResumo.jsx";
 import CabecalhoPagina from "../../components/CabecalhoPagina/CabecalhoPagina.jsx";
+import { mascaraTelefone, telefoneCompleto, AVISO_TELEFONE, TAMANHO_TELEFONE } from "../../utils/mascaras.js";
 import Paginacao, { usePaginacao } from "../../components/Paginacao/Paginacao.jsx";
 import { useDados } from "../../context/DadosContext";
 import { alerta } from "../../utils/Alertas";
@@ -28,14 +29,6 @@ import * as S from "./ClientesPets.Styled";
 const iniciais = (nome = "") =>
   nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("") || "?";
 
-// (11) 98765-4321 enquanto digita
-function mascaraTelefone(valor) {
-  const d = String(valor).replace(/\D/g, "").slice(0, 11);
-  if (d.length <= 2) return d.length ? `(${d}` : "";
-  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-}
 
 let contadorChave = 0;
 const novaChave = () => `novo-${Date.now()}-${contadorChave++}`;
@@ -158,13 +151,13 @@ export default function ClientesPets() {
   function validar() {
     const e = {};
     if (!tutor.nome.trim()) e.nome = "Informe o nome do tutor.";
-    const digitos = tutor.telefone.replace(/\D/g, "");
-    if (!/^\d{10,11}$/.test(digitos)) e.telefone = "Digite um telefone válido (10 ou 11 dígitos).";
+    if (!telefoneCompleto(tutor.telefone)) e.telefone = AVISO_TELEFONE;
     if (tutor.email && !/^\S+@\S+\.\S+$/.test(tutor.email)) e.email = "Digite um e-mail válido.";
     petsForm.forEach((p) => {
       if (!p.nome.trim() && (p.raca.trim() || p.id)) e[`pet-${p.chave}`] = "Informe o nome do pet.";
     });
     setErros(e);
+    if (e.telefone) alerta.aviso(e.telefone); // mesmo aviso do CNPJ em Fornecedores
     return Object.keys(e).length === 0;
   }
 
@@ -439,6 +432,7 @@ export default function ClientesPets() {
                     setErros((x) => ({ ...x, telefone: "" }));
                   }}
                   placeholder="(00) 00000-0000"
+                  maxLength={TAMANHO_TELEFONE}
                   erro={erros.telefone}
                 />
               </div>
