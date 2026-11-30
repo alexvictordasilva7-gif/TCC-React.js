@@ -1,5 +1,32 @@
 import styled from "styled-components";
-import { NavLink } from "react-router-dom";
+import { forwardRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+
+/*
+  Funciona como o NavLink (classe "active" na página atual), mas é um <button>:
+  assim o navegador não mostra o endereço (localhost:5173/...) no canto
+  inferior esquerdo ao passar o mouse nos módulos.
+*/
+const NavLink = forwardRef(function BotaoRota({ to, className, children, onClick, ...resto }, ref) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const ativo = pathname.toLowerCase() === String(to).toLowerCase();
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={[className, ativo ? "active" : ""].filter(Boolean).join(" ")}
+      aria-current={ativo ? "page" : undefined}
+      onClick={(e) => {
+        onClick?.(e);
+        if (!ativo) navigate(to);
+      }}
+      {...resto}
+    >
+      {children}
+    </button>
+  );
+});
 
 const LARGURA_ABERTA = "248px";
 const LARGURA_RECOLHIDA = "84px";
@@ -125,6 +152,10 @@ export const SideBardiv = styled.nav`
 `;
 
 export const Nlink = styled(NavLink)`
+  border: none;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
   position: relative;
   display: flex;
   gap: 12px;
@@ -187,6 +218,10 @@ export const ProfileContainer = styled.div`
 
 /* avatar com as iniciais: também abre o perfil */
 export const ProfileAvatar = styled(NavLink)`
+  border: none;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
   flex-shrink: 0;
   text-decoration: none;
   cursor: pointer;
@@ -263,6 +298,10 @@ export const BotaoSair = styled.button`
 
 /* avatar + nome levam para a tela Meu perfil */
 export const LinkPerfil = styled(NavLink)`
+  border: none;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
   display: flex;
   flex-direction: ${({ $recolhida }) => ($recolhida ? "column" : "row")};
   align-items: center;
@@ -300,6 +339,10 @@ export const UsuarioRodape = styled.div`
 
 /* ícone de perfil no rodapé: leva para /Perfil */
 export const BotaoPerfil = styled(NavLink)`
+  border: none;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
   flex-shrink: 0;
   width: 32px;
   height: 32px;

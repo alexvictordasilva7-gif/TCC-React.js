@@ -9,6 +9,14 @@ import ButtonX from "../../components/Button/ButtonX.jsx";
 import { X } from "lucide-react";
 import Input from "../../components/Input/Input";
 import SeletorBusca from "../../components/SeletorBusca/SeletorBusca.jsx";
+import {
+  mascaraCnpj,
+  mascaraTelefone,
+  telefoneCompleto,
+  AVISO_TELEFONE,
+  TAMANHO_CNPJ,
+  TAMANHO_TELEFONE,
+} from "../../utils/mascaras.js";
 import Button from "../../components/Button/Button";
 import Form from "../../components/Forms/Forms";
 import SecaoForm from "../../components/Forms/SecaoForm.jsx";
@@ -100,10 +108,10 @@ const Fornecedor = () => {
 
   function abrirEditar(f) {
     setRazaoSocial(f.razaoSocial ?? "");
-    setCnpj(f.cnpj ?? "");
+    setCnpj(mascaraCnpj(f.cnpj ?? ""));
     setCategoria(f.categoria ?? "");
     setNomeContato(f.nomeContato ?? "");
-    setTelefone(f.telefone ?? "");
+    setTelefone(mascaraTelefone(f.telefone ?? ""));
     setEmail(f.email ?? "");
     setEndereco(lerEndereco(f.endereco));
     setStatus(f.status ?? "Ativo");
@@ -124,6 +132,11 @@ const Fornecedor = () => {
     if (!razaoSocial || !categoria) return;
     if (cnpjLimpo.length !== 14) {
       alerta.aviso("O CNPJ deve ter 14 números.");
+      return;
+    }
+    // telefone é opcional, mas se for preenchido precisa estar completo
+    if (telefone && !telefoneCompleto(telefone)) {
+      alerta.aviso(AVISO_TELEFONE);
       return;
     }
 
@@ -383,10 +396,12 @@ const Fornecedor = () => {
               <div className="col-md-4">
                 <Input
                   tema
-                  onChange={(e) => setCnpj(e.target.value)}
+                  onChange={(e) => setCnpj(mascaraCnpj(e.target.value))}
                   valor={cnpj}
                   texto="CNPJ"
                   placeholder="00.000.000/0000-00"
+                  inputMode="numeric"
+                  maxLength={TAMANHO_CNPJ}
                 />
               </div>
               <div className="col-md-6">
@@ -438,11 +453,12 @@ const Fornecedor = () => {
               <div className="col-md-4">
                 <Input
                   tema
-                  onChange={(e) => setTelefone(e.target.value)}
+                  onChange={(e) => setTelefone(mascaraTelefone(e.target.value))}
                   valor={telefone}
                   texto="Telefone"
                   type="tel"
                   placeholder="(00) 00000-0000"
+                  maxLength={TAMANHO_TELEFONE}
                 />
               </div>
               <div className="col-md-4">

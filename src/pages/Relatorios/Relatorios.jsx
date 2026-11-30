@@ -21,6 +21,7 @@ import { useDados } from "../../context/DadosContext";
 import { servicosPet } from "../../utils/opcoes";
 import api from "../../service/api";
 import { PawPrint } from "lucide-react";
+import SeletorBusca from "../../components/SeletorBusca/SeletorBusca.jsx";
 
 // ---------- formatação ----------
 const moeda = (v) =>
@@ -373,75 +374,78 @@ function Relatorios() {
         titulo="Relatórios"
         subtitulo="Análise estratégica do pet shop, mês a mês."
         acao={
-          <S.SeletorMes
-            value={periodo}
-            onChange={(e) => setPeriodo(e.target.value)}
-            aria-label="Período do relatório"
-          >
-            {meses.map((m) => (
-              <option key={m} value={m}>
-                {nomeMes(m)}
-              </option>
-            ))}
-            <option value="todo">Todo o período</option>
+          <S.SeletorMes>
+            {/* mesma lista redonda das outras telas */}
+            <SeletorBusca
+              valor={periodo}
+              aoMudar={setPeriodo}
+              opcoes={[
+                ...meses.map((m) => ({ valor: m, titulo: nomeMes(m) })),
+                { valor: "todo", titulo: "Todo o período" },
+              ]}
+              placeholder="Período"
+              comBusca={false}
+              nomeItens={["período", "períodos"]}
+            />
           </S.SeletorMes>
         }
       />
 
       {/* ===== KPIs ===== */}
+      {/* ===== números do período: receita − custo = lucro bruto (+ ticket médio à parte) ===== */}
       <S.GradeKpi>
         <S.Kpi $cor="var(--ps-primaria)" $fundo="var(--ps-primaria-clara)">
           <span className="icone"><i className="bi bi-currency-dollar"></i></span>
-          <span className="rotulo">Receita total</span>
+          <span className="rotulo">Receita</span>
           <span className="valor">{moeda(receita)}</span>
-          <small>Serviços e vendas · {nomePeriodo}</small>
+          <small title={`Tudo que entrou em ${nomePeriodo}`}>Serviços concluídos + vendas</small>
         </S.Kpi>
-        <S.Kpi $cor="#6a5cf5" $fundo="rgba(106, 92, 245, 0.14)">
+        <S.Kpi $cor="#b7791f" $fundo="rgba(232, 160, 26, 0.18)">
+          <span className="icone"><i className="bi bi-box-seam"></i></span>
+          <span className="rotulo">Custo dos produtos</span>
+          <span className="valor">{moeda(gastos)}</span>
+          <small>Pago ao fornecedor: vendidos e usados</small>
+        </S.Kpi>
+        <S.Kpi
+          $cor={lucro < 0 ? "var(--status-erro)" : "var(--status-ok)"}
+          $fundo={lucro < 0 ? "rgba(220, 38, 38, 0.12)" : "rgba(25, 135, 84, 0.14)"}
+        >
+          <span className="icone">
+            <i className={`bi ${lucro < 0 ? "bi-graph-down-arrow" : "bi-graph-up-arrow"}`}></i>
+          </span>
+          <span className="rotulo">Lucro bruto</span>
+          <span className="valor" style={lucro < 0 ? { color: "var(--status-erro)" } : undefined}>
+            {moeda(lucro)}
+          </span>
+          <small>Receita menos custo dos produtos</small>
+        </S.Kpi>
+        <S.Kpi $cor="#6a5cf5" $fundo="rgba(106, 92, 245, 0.14)" $separado>
           <span className="icone"><i className="bi bi-receipt"></i></span>
           <span className="rotulo">Ticket médio</span>
           <span className="valor">{moeda(ticketMedio)}</span>
-          <small>Valor médio por atendimento ou venda</small>
-        </S.Kpi>
-        <S.Kpi $cor="#b7791f" $fundo="rgba(232, 160, 26, 0.18)">
-          <span className="icone"><i className="bi bi-wallet2"></i></span>
-          <span className="rotulo">Total de gastos</span>
-          <span className="valor">{moeda(gastos)}</span>
-          <small>Produtos vendidos e usados</small>
-        </S.Kpi>
-        <S.Kpi $cor="var(--status-ok)" $fundo="rgba(25, 135, 84, 0.14)">
-          <span className="icone"><i className="bi bi-graph-up-arrow"></i></span>
-          <span className="rotulo">Lucro real (líquido)</span>
-          <span className="valor">{moeda(lucro)}</span>
-          <small>Receita menos os gastos registrados</small>
+          <small>Média por cliente · fora da conta</small>
         </S.Kpi>
       </S.GradeKpi>
 
-      {/* ===== conta do lucro ===== */}
+      {/* ===== conta do lucro: só o que realmente entra ===== */}
       <S.Conta>
         <S.ItemConta>
           <span>Receita</span>
           <strong>{moeda(receita)}</strong>
         </S.ItemConta>
         <S.ItemConta $tipo="saida">
-          <span>Produtos vendidos</span>
+          <span>Custo dos produtos vendidos</span>
           <strong>− {moeda(custoVendidos)}</strong>
         </S.ItemConta>
         <S.ItemConta $tipo="saida">
-          <span>Usados nos serviços</span>
+          <span>Produtos usados nos serviços (custo)</span>
           <strong>− {moeda(consumoMes)}</strong>
         </S.ItemConta>
-        <S.ItemConta $tipo="vazio" title="Ainda não há cadastro de despesas fixas no sistema">
-          <span>Despesas fixas</span>
-          <strong>Não cadastrado</strong>
-        </S.ItemConta>
-        <S.ItemConta $tipo="vazio" title="Ainda não há cadastro de taxas no sistema">
-          <span>Taxas</span>
-          <strong>Não cadastrado</strong>
-        </S.ItemConta>
-        <S.ItemConta $tipo="resultado">
-          <span>= Lucro real</span>
+        <S.ItemConta $tipo="resultado" $negativo={lucro < 0}>
+          <span>= Lucro bruto</span>
           <strong>{moeda(lucro)}</strong>
         </S.ItemConta>
+        <S.NotaConta>Aluguel, salários, energia e taxas de cartão não estão incluídos.</S.NotaConta>
       </S.Conta>
 
       {/* ===== receita acumulada + agendamentos ===== */}
