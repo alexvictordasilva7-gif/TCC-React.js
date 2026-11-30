@@ -3,6 +3,7 @@ import BarraFiltro from "../../components/Filtro/BarraFiltro.jsx";
 import CabecalhoPagina from "../../components/CabecalhoPagina/CabecalhoPagina.jsx";
 import MsgErro from "../../components/AlertaAviso/MsgErroEstoque.jsx";
 import { useEffect, useState } from "react";
+import useEnvio from "../../hooks/useEnvio";
 import { useDados } from "../../context/DadosContext";
 import { categoriasProduto } from "../../utils/opcoes";
 import { alerta } from "../../utils/Alertas";
@@ -40,6 +41,9 @@ const valorUnitario = (p) => Number(p.precoCusto ?? 0);
 const rotuloCategoria = (valor) =>
   categoriasProduto.find((c) => c.valor === valor)?.rotulo ?? valor;
 
+// produto inativo: continua no banco com o histórico, mas sai de Vendas e dos alertas
+const inativo = (p) => p.status === "INATIVO";
+
 // o fornecedor pode ter razaoSocial ou nome
 const nomeFornecedor = (f) => f?.razaoSocial ?? f?.nome;
 
@@ -66,6 +70,8 @@ function Estoque() {
   const [precoCusto, setPrecoCusto] = useState("");
   const [revenda, setRevenda] = useState(true);
   const [fornecedorId, setFornecedorId] = useState("");
+  const [situacao, setSituacao] = useState("ATIVO"); // ATIVO ou INATIVO
+  const [motivo, setMotivo] = useState(""); // por que está inativo
   const [erros, setErros] = useState({});
 
   // uso interno: produto em uso no modal + consumo somado por produto
@@ -214,6 +220,7 @@ function Estoque() {
 
   // ---------- alertas ----------
   const estoqueBaixo = (p) =>
+    !inativo(p) &&
     p.qtdMinima != null && Number(p.quantidade) <= Number(p.qtdMinima);
   const produtosBaixos = produtos.filter(estoqueBaixo);
   const valorTotal = produtos.reduce(
@@ -231,6 +238,8 @@ function Estoque() {
     setPrecoCusto("");
     setRevenda(true);
     setFornecedorId("");
+    setSituacao("ATIVO");
+    setMotivo("");
     setErros({});
   }
 
@@ -250,6 +259,8 @@ function Estoque() {
     setPrecoCusto(produto.precoCusto ?? "");
     setRevenda(Boolean(produto.revenda));
     setFornecedorId(produto.fornecedorId ?? "");
+    setSituacao(inativo(produto) ? "INATIVO" : "ATIVO");
+    setMotivo(produto.observacao ?? "");
     setProdutoEditando(produto);
     setOpenModal(true);
   }
@@ -307,6 +318,7 @@ function Estoque() {
       quantidade: produtosBaixos.length,
     },
     { chave: "interno", rotulo: "Uso interno", quantidade: internos.length },
+    { chave: "inativos", rotulo: "Inativos", quantidade: produtos.filter(inativo).length },
     ...categoriasProduto.map((c) => ({
       chave: c.valor,
       rotulo: c.rotulo,
@@ -321,7 +333,9 @@ function Estoque() {
         ? estoqueBaixo(p)
         : filtroAtivo === "interno"
           ? !p.revenda
-          : p.categoria === filtroAtivo);
+          : filtroAtivo === "inativos"
+            ? inativo(p)
+            : p.categoria === filtroAtivo);
 
     const texto = semAcento(busca);
     const fornecedor = fornecedores.find(
@@ -342,8 +356,17 @@ function Estoque() {
       : null;
 
   // ---------- salvar e excluir ----------
+  const [enviando, enviar] = useEnvio(); // trava o clique duplo
+
   async function salvarProduto() {
     if (!validar()) return;
+
+    // inativo sem motivo: avisa com o alerta e não salva
+    if (situacao === "INATIVO" && !motivo.trim()) {
+      alerta.aviso("Escreva o motivo para deixar o produto inativo.");
+      document.getElementById("motivo-inativo")?.focus();
+      return;
+    }
 
     const minima = qtdMinima === "" ? null : Number(qtdMinima);
 
@@ -381,9 +404,27 @@ function Estoque() {
 
         const saldo = await ajustarSaldo(produtoEditando.id, produtoEditando.quantidade);
 
+        // ativo / inativo: rota própria, só chamada quando a situação ou o motivo mudou
+        let situacaoSalva = {
+          status: resposta.data?.status ?? produtoEditando.status ?? "ATIVO",
+          observacao: resposta.data?.observacao ?? produtoEditando.observacao ?? null,
+        };
+        const motivoNovo = situacao === "INATIVO" ? motivo.trim() : null;
+        if (
+          situacao !== (situacaoSalva.status ?? "ATIVO") ||
+          (situacao === "INATIVO" && motivoNovo !== (situacaoSalva.observacao ?? ""))
+        ) {
+          const r = await api.put(`/api/produtos/${produtoEditando.id}/status`, {
+            status: situacao,
+            observacao: motivoNovo,
+          });
+          situacaoSalva = { status: r.data?.status ?? situacao, observacao: r.data?.observacao ?? motivoNovo };
+        }
+
         const produtoAtualizado = normalizar({
           ...(resposta.data ?? {}),
           ...dadosBack,
+          ...situacaoSalva,
           id: resposta.data?.id ?? produtoEditando.id,
           fornecedorId: resposta.data?.fornecedorId ?? dadosBack.fornecedorId,
           saldo,
@@ -394,11 +435,44 @@ function Estoque() {
             String(p.id) === String(produtoEditando.id) ? produtoAtualizado : p,
           ),
         );
-        alerta.sucesso("Produto atualizado com sucesso!");
+        if (situacaoSalva.status === "INATIVO") {
+          alerta.aviso("Produto salvo como inativo.");
+        } else {
+          alerta.sucesso("Produto salvo como ativo!");
+        }
       } else {
         const resposta = await api.post("/api/produtos", dadosBack);
         // produto novo nasce com saldo 0: registra a quantidade como ENTRADA
-        const saldo = await ajustarSaldo(resposta.data.id, 0);
+        let saldo;
+        try {
+          saldo = await ajustarSaldo(resposta.data.id, 0);
+        } catch (erroEntrada) {
+          // O produto já foi criado, mas a quantidade não entrou no estoque.
+          // Ele fica INATIVO com o motivo, e a tela passa a editá-lo:
+          // salvar de novo só lança a ENTRADA e reativa (não cria outro produto igual).
+          console.error("Erro ao lançar a entrada do produto novo:", erroEntrada.response?.data ?? erroEntrada);
+          let criado = { ...resposta.data };
+          try {
+            const r = await api.put(`/api/produtos/${resposta.data.id}/status`, {
+              status: "INATIVO",
+              observacao: `Cadastro incompleto: a quantidade inicial (${quantidade} un.) não entrou no estoque. Edite e salve de novo.`,
+            });
+            criado = { ...criado, ...r.data };
+          } catch (erroStatus) {
+            console.error("Erro ao inativar o produto incompleto:", erroStatus.response?.data ?? erroStatus);
+          }
+          const criadoSemSaldo = normalizar({
+            ...criado,
+            fornecedorId: criado.fornecedorId ?? dadosBack.fornecedorId,
+            saldo: 0,
+          });
+          setProdutos((atuais) => [...atuais, criadoSemSaldo]);
+          setProdutoEditando(criadoSemSaldo); // o formulário continua "Ativo": salvar de novo reativa
+          alerta.erro(
+            "O produto foi criado, mas a quantidade não entrou no estoque. Ele ficou inativo. Clique em \"Salvar alterações\" para tentar de novo.",
+          );
+          return;
+        }
         const produtoCriado = normalizar({
           ...resposta.data,
           fornecedorId: resposta.data?.fornecedorId ?? dadosBack.fornecedorId,
@@ -445,9 +519,15 @@ function Estoque() {
       alerta.sucesso("Produto excluído.");
     } catch (erro) {
       console.error("Erro ao excluir produto:", erro.response?.data ?? erro);
-      alerta.erro(
-        mensagemDaApi(erro, "Não foi possível excluir o produto. Ele pode ter movimentações vinculadas."),
-      );
+      const mensagem = mensagemDaApi(erro, "");
+      if (/movimenta/i.test(mensagem) || !mensagem) {
+        // produto com histórico não é apagado: o caminho é deixá-lo inativo
+        alerta.aviso(
+          "Este produto tem histórico de entradas, saídas ou vendas e não pode ser excluído. Para tirá-lo de uso, clique em editar e marque como Inativo.",
+        );
+      } else {
+        alerta.erro(mensagem);
+      }
     }
   }
 
@@ -460,8 +540,17 @@ function Estoque() {
         // nome em cima e etiqueta sempre embaixo, qualquer que seja o tamanho do nome
         <div className="d-flex flex-column align-items-center gap-1">
           <span className="fw-semibold">{p.nome}</span>
-          {p.revenda && (
-            <span className="badge bg-success-subtle text-success">À venda</span>
+          {inativo(p) ? (
+            <>
+              <span className="badge bg-secondary">Inativo</span>
+              {p.observacao && (
+                <small className="text-secondary motivo-inativo" title={p.observacao}>
+                  {p.observacao}
+                </small>
+              )}
+            </>
+          ) : (
+            p.revenda && <span className="badge bg-success-subtle text-success">À venda</span>
           )}
         </div>
       ),
@@ -529,8 +618,8 @@ function Estoque() {
             type="button"
             className="btn btn-sm btn-outline-primary rounded-pill text-nowrap"
             onClick={() => abrirUso(p)}
-            disabled={Number(p.quantidade) <= 0}
-            title="Registrar uso interno"
+            disabled={Number(p.quantidade) <= 0 || inativo(p)}
+            title={inativo(p) ? "Produto inativo" : "Registrar uso interno"}
           >
             <i className="bi bi-box-arrow-right me-1"></i> Usar
           </button>
@@ -622,7 +711,7 @@ function Estoque() {
         dados={visiveis}
         aoEditar={abrirEditar}
         aoExcluir={deletarProduto}
-        classeLinha={(p) => (estoqueBaixo(p) ? "table-warning" : "")}
+        classeLinha={(p) => (inativo(p) ? "linha-inativa" : "")}
       />
 
       {/* consumo interno: produtos que não vão para Vendas */}
@@ -918,14 +1007,73 @@ function Estoque() {
             </div>
           </S.Secao>
 
+          {/* 4. situação: só ao editar (produto novo começa ativo) */}
+          {produtoEditando && (
+            <S.Secao>
+              <S.TituloSecao>
+                <div>
+                  <legend>4. Situação</legend>
+                  <p>Inativo sai de Vendas e dos alertas, mas mantém o histórico.</p>
+                </div>
+              </S.TituloSecao>
+
+              <div className="d-flex gap-4 mb-3">
+                {[
+                  ["ATIVO", "Ativo"],
+                  ["INATIVO", "Inativo"],
+                ].map(([valor, rotulo]) => (
+                  <div className="form-check" key={valor}>
+                    <input
+                      className="form-check-input"
+                      type="radio"
+                      name="situacao-produto"
+                      id={`situacao-${valor}`}
+                      checked={situacao === valor}
+                      onChange={() => {
+                        setSituacao(valor);
+                      }}
+                    />
+                    <label className="form-check-label" htmlFor={`situacao-${valor}`}>
+                      {rotulo}
+                    </label>
+                  </div>
+                ))}
+              </div>
+
+              {situacao === "INATIVO" && (
+                <div>
+                  <label className="form-label" htmlFor="motivo-inativo">
+                    Motivo *
+                  </label>
+                  <textarea
+                    id="motivo-inativo"
+                    className="form-control"
+                    rows={2}
+                    maxLength={255}
+                    placeholder="Ex.: Produto com avaria"
+                    value={motivo}
+                    onChange={(e) => {
+                      setMotivo(e.target.value);
+                    }}
+                  />
+                </div>
+              )}
+            </S.Secao>
+          )}
+
           <ModalRodape
             aoCancelar={fecharModal}
-            aoConfirmar={salvarProduto}
-            textoConfirmar={produtoEditando ? "Salvar alterações" : "Cadastrar produto"}
+            aoConfirmar={() => enviar(salvarProduto)}
+            carregando={enviando}
+            textoConfirmar={enviando ? "Salvando..." : produtoEditando ? "Salvar alterações" : "Cadastrar produto"}
             extra={
               <span className="text-secondary small">
-                <i className={`bi ${revenda ? "bi-cart-check" : "bi-cart-x"} me-1`}></i>
-                {revenda ? "Vai aparecer em Vendas" : "Insumo de banho/consulta: não vai para Vendas"}
+                <i className={`bi ${revenda && situacao === "ATIVO" ? "bi-cart-check" : "bi-cart-x"} me-1`}></i>
+                {situacao === "INATIVO"
+                  ? "Inativo: não aparece em Vendas"
+                  : revenda
+                    ? "Vai aparecer em Vendas"
+                    : "Insumo de banho/consulta: não vai para Vendas"}
               </span>
             }
           />

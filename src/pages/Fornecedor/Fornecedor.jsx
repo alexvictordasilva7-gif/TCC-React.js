@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useEnvio from "../../hooks/useEnvio";
 import { useDados } from "../../context/DadosContext";
 import { categoriasProduto } from "../../utils/opcoes";
 import api from "../../service/api";
@@ -45,7 +46,14 @@ const rotuloCategoria = (valor) =>
   categoriasProduto.find((c) => c.valor === valor)?.rotulo ?? valor;
 
 // o "contato" da tela é o nomeFantasia do back
-const doBack = (f) => ({ ...f, nomeContato: f.nomeFantasia });
+// status: o back grava "ATIVO" / "INATIVO"; a tela mostra "Ativo" / "Inativo"
+const statusDaTela = (s) => (s === "INATIVO" ? "Inativo" : "Ativo");
+const statusDoBack = (s) => (s === "Inativo" ? "INATIVO" : "ATIVO");
+const doBack = (f) => ({
+  ...f,
+  nomeContato: f.nomeFantasia,
+  ...(f.status ? { status: statusDaTela(f.status) } : {}),
+});
 
 const Fornecedor = () => {
   const { fornecedores, setFornecedores, produtos } = useDados();
@@ -70,14 +78,14 @@ const Fornecedor = () => {
         const resposta = await api.get("/api/fornecedores?size=200");
         const lista = resposta.data.content ?? resposta.data;
 
-        // mantém o que só existe no front (categoria e status)
+        // status vem do banco; se o back ainda não tiver o campo, fica "Ativo"
         setFornecedores((atuais) =>
           lista.map((f) => {
             const local = atuais.find((x) => String(x.id) === String(f.id));
             return {
+              status: local?.status ?? "Ativo",
               ...doBack(f),
               categoria: f.categoria ?? local?.categoria,
-              status: local?.status ?? "Ativo",
             };
           }),
         );
@@ -126,6 +134,8 @@ const Fornecedor = () => {
   }
 
   // ---------- salvar e excluir ----------
+  const [enviando, enviar] = useEnvio(); // trava o clique duplo
+
   async function salvarFornecedor() {
     const cnpjLimpo = cnpj.replace(/\D/g, "");
 
@@ -147,38 +157,47 @@ const Fornecedor = () => {
       categoria, 
       telefone: telefone || null,
       email: email || null,
-      // TODO back: o Fornecedor ainda não tem "cep" nem "endereco".
-      // Hoje o back ignora estes dois; passam a ser salvos quando os campos existirem.
       cep: endereco.cep.replace(/\D/g, "") || null,
       endereco: montarEndereco(endereco) || null,
+      status: statusDoBack(status), // gravado no banco
     };
 
-    // o que só existe no front
+    // se o back ainda não devolver o status, a tela usa o que foi escolhido
     const soFront = { categoria, status, endereco: dadosBack.endereco };
 
     try {
+      let resposta;
       if (fornecedorEditando) {
-        const resposta = await api.put(
+        resposta = await api.put(
           `/api/fornecedores/${fornecedorEditando.id}`,
           dadosBack,
         );
         setFornecedores(
           fornecedores.map((f) =>
             f.id === fornecedorEditando.id
-              ? { ...f, ...doBack(resposta.data), ...soFront }
+              ? { ...f, ...soFront, ...doBack(resposta.data) }
               : f,
           ),
         );
       } else {
-        const resposta = await api.post("/api/fornecedores", dadosBack);
+        resposta = await api.post("/api/fornecedores", dadosBack);
         setFornecedores([
           ...fornecedores,
-          { ...doBack(resposta.data), ...soFront },
+          { ...soFront, ...doBack(resposta.data) },
         ]);
+      }
+
+      // avisa como o fornecedor ficou salvo (vale o que o back devolveu)
+      const ficouInativo = (resposta.data?.status ?? statusDoBack(status)) === "INATIVO";
+      const acao = fornecedorEditando ? "salvo" : "cadastrado";
+      if (ficouInativo) {
+        alerta.aviso(`Fornecedor ${acao} como inativo.`);
+      } else {
+        alerta.sucesso(`Fornecedor ${acao} como ativo!`);
       }
       fecharModal();
     } catch (erro) {
-      console.log(erro.response?.data);
+      console.error("Erro ao salvar fornecedor:", erro.response?.data ?? erro);
       alerta.erro(mensagemDaApi(erro, "Não foi possível salvar o fornecedor."));
     }
   }
@@ -480,8 +499,9 @@ const Fornecedor = () => {
 
           <ModalRodape
             aoCancelar={fecharModal}
-            aoConfirmar={salvarFornecedor}
-            textoConfirmar={fornecedorEditando ? "Salvar alterações" : "Cadastrar fornecedor"}
+            aoConfirmar={() => enviar(salvarFornecedor)}
+            carregando={enviando}
+            textoConfirmar={enviando ? "Salvando..." : fornecedorEditando ? "Salvar alterações" : "Cadastrar fornecedor"}
           />
         </Form>
       </Modal>

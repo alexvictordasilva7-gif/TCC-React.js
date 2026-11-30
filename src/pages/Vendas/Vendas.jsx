@@ -325,10 +325,7 @@ function Vendas() {
 
       {/* produtos */}
       {visiveis.length === 0 ? (
-        <S.Vazio>
-          Nenhum produto à venda. No Estoque, deixe desligada a opção
-          "Item de uso interno".
-        </S.Vazio>
+        <S.Vazio>Nenhum produto à venda.</S.Vazio>
       ) : (
         <S.Grade>
           {visiveis.map((p) => {

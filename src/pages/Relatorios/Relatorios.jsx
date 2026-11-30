@@ -137,7 +137,10 @@ function DicaGrafico({ active, payload, label, titulo, formato = moeda }) {
 }
 
 function Relatorios() {
-  const { vendas } = useDados();
+  const { vendas: vendasDoNavegador } = useDados();
+  // vendas do banco (GET /api/vendas/periodo). Se o back ainda não tiver a rota, usa as do navegador.
+  const [vendasDoBanco, setVendasDoBanco] = useState(null);
+  const vendas = vendasDoBanco ?? vendasDoNavegador;
   const mesAtual = useMesAtual();
   const meses = useMemo(() => ultimosMeses(mesAtual), [mesAtual]);
   // período: um mês ("2026-11") ou "todo"
@@ -185,6 +188,29 @@ function Relatorios() {
 
   // ---------- dados que não dependem do mês ----------
   useEffect(() => {
+    // vendas: desde o início do sistema até hoje (o filtro por mês é feito abaixo)
+    api
+      .get(`/api/vendas/periodo?inicio=${INICIO_SISTEMA}-01&fim=${hojeIso()}`)
+      .then((resposta) =>
+        setVendasDoBanco(
+          (resposta.data ?? []).map((v) => ({
+            numero: v.id,
+            cliente: v.cliente,
+            dataHora: v.dataHora,
+            pagamento: v.formaPagamento,
+            total: Number(v.total ?? 0),
+            custo: Number(v.custo ?? 0),
+            itens: (v.itens ?? []).reduce((soma, i) => soma + Number(i.quantidade), 0),
+            produtos: (v.itens ?? []).map((i) => ({
+              id: i.produtoId,
+              nome: i.produto,
+              quantidade: Number(i.quantidade),
+            })),
+          })),
+        ),
+      )
+      .catch((erro) => console.error("Erro ao carregar as vendas do período:", erro));
+
     // agendamentos: sempre o TOTAL de todos os tempos (contagem por status)
     const status = ["CONCLUIDO", "AGENDADO", "CONFIRMADO", "EM_ANDAMENTO", "CANCELADO"];
     Promise.allSettled(

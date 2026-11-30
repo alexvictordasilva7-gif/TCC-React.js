@@ -24,6 +24,7 @@ import ModalRodape from "../../components/Modal/ModalRodape.jsx";
 import * as S from "./Agendamentos.Styled";
 import CabecalhoPagina from "../../components/CabecalhoPagina/CabecalhoPagina.jsx";
 import { useEffect, useState } from "react";
+import useEnvio from "../../hooks/useEnvio";
 import api from "../../service/api";
 import { normalizarPet, normalizarServico, lista } from "../../utils/normalizar";
 import { alerta } from "../../utils/Alertas";
@@ -179,6 +180,8 @@ const Agendamentos = () => {
     
     setOpenModal(true);
   }
+
+  const [enviando, enviar] = useEnvio(); // trava o clique duplo
 
   async function addAgendamento() {
     if (!petId || servicosIds.length === 0 || !data || !horario) {
@@ -632,8 +635,9 @@ const Agendamentos = () => {
 
             <ModalRodape
               aoCancelar={fecharModalAgendamento}
-              aoConfirmar={editandoId ? editarAgendamento : addAgendamento}
-              textoConfirmar={editandoId ? "Salvar alterações" : "Cadastrar agendamento"}
+              aoConfirmar={() => enviar(editandoId ? editarAgendamento : addAgendamento)}
+              carregando={enviando}
+              textoConfirmar={enviando ? "Salvando..." : editandoId ? "Salvar alterações" : "Cadastrar agendamento"}
               extra={
                 <span className="d-flex align-items-baseline gap-2">
                   <span className="text-secondary fw-semibold">Total</span>

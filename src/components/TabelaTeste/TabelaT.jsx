@@ -26,7 +26,7 @@ export default function Tabela({ campos, dados, aoEditar, aoExcluir, classeLinha
         </thead>
         <tbody>
           {dados.map((item) => (
-            <tr key={item.id}>
+            <tr key={item.id} className={classeLinha?.(item) || undefined}>
               {campos.map((campo) => (
                 <td
                   key={campo.chave}
