@@ -143,6 +143,23 @@
   --bs-table-hover-bg: rgba(245, 158, 11, 0.18);
   --bs-table-hover-color: #fcd34d;
 }
+/* produto inativo: linha apagada e motivo curto embaixo do nome */
+.linha-inativa > td {
+  opacity: 0.6;
+}
+.linha-inativa > td:last-child {
+  opacity: 1; /* botões de editar/excluir continuam normais */
+}
+.motivo-inativo {
+  /* até 2 linhas, sem alargar a coluna (o texto todo aparece ao passar o mouse) */
+  max-width: 120px;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 [data-bs-theme="dark"] input,
 [data-bs-theme="dark"] select,
 [data-bs-theme="dark"] textarea {

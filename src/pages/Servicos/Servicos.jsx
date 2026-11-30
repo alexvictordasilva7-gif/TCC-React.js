@@ -14,6 +14,7 @@ import Form from "../../components/Forms/Forms";
 import * as S from "./Servicos.Styled";
 import CabecalhoPagina from "../../components/CabecalhoPagina/CabecalhoPagina.jsx";
 import { useEffect, useState } from "react";
+import useEnvio from "../../hooks/useEnvio";
 import api from "../../service/api";
 import { confirmarExclusao, mensagemDaApi } from "../../components/ConfirmarExclusao/ConfirmarExclusao.jsx";
 
@@ -128,6 +129,8 @@ const Servicos = () => {
   }
 
   // Cadastra ou edita um serviço
+  const [enviando, enviar] = useEnvio(); // trava o clique duplo
+
   const salvarServico = async () => {
     if (!validar()) return;
 
@@ -315,8 +318,9 @@ const Servicos = () => {
 
             <ModalRodape
               aoCancelar={fecharModal}
-              aoConfirmar={salvarServico}
-              textoConfirmar={servicoEditando ? "Salvar alterações" : "Cadastrar serviço"}
+              aoConfirmar={() => enviar(salvarServico)}
+              carregando={enviando}
+              textoConfirmar={enviando ? "Salvando..." : servicoEditando ? "Salvar alterações" : "Cadastrar serviço"}
             />
           </Form>
         </Modal>
